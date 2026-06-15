@@ -1,0 +1,362 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Mapbox GL base styles (no CDN — bundled from npm) */
+@import "mapbox-gl/dist/mapbox-gl.css";
+/* Leaflet base styles for the real command basemap */
+@import "leaflet/dist/leaflet.css";
+
+:root {
+  --font-sans: "SF Pro Display", "Inter", system-ui;
+  --glass-tint: 255 255 255;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-top: env(safe-area-inset-top, 0px);
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden; /* map is the product — no page scroll */
+  overscroll-behavior: none;
+}
+
+body {
+  margin: 0;
+  color: theme("colors.ink.DEFAULT");
+  font-feature-settings: "ss01", "cv01";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+@layer components {
+  /* ---- Core glass surface ---- */
+  .glass {
+    background: linear-gradient(
+      135deg,
+      rgba(var(--glass-tint), 0.72),
+      rgba(var(--glass-tint), 0.52)
+    );
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    box-shadow:
+      0 8px 32px rgba(8, 28, 56, 0.18),
+      inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
+
+  .glass-strong {
+    background: linear-gradient(
+      135deg,
+      rgba(var(--glass-tint), 0.85),
+      rgba(var(--glass-tint), 0.68)
+    );
+    backdrop-filter: blur(30px) saturate(190%);
+    -webkit-backdrop-filter: blur(30px) saturate(190%);
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    box-shadow:
+      0 16px 50px rgba(8, 28, 56, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+
+  .glass-command {
+    background:
+      linear-gradient(145deg, rgba(255, 255, 255, 0.82), rgba(235, 245, 255, 0.56)),
+      radial-gradient(circle at 18% 8%, rgba(255, 255, 255, 0.85), transparent 34%),
+      radial-gradient(circle at 92% 18%, rgba(10, 132, 255, 0.16), transparent 32%);
+    backdrop-filter: blur(34px) saturate(195%);
+    -webkit-backdrop-filter: blur(34px) saturate(195%);
+    border: 1px solid rgba(255, 255, 255, 0.68);
+    box-shadow:
+      0 16px 48px rgba(8, 28, 56, 0.2),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+
+  .glass-dock {
+    background: linear-gradient(
+      180deg,
+      rgba(var(--glass-tint), 0.78),
+      rgba(var(--glass-tint), 0.6)
+    );
+    backdrop-filter: blur(26px) saturate(180%);
+    -webkit-backdrop-filter: blur(26px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow: 0 12px 40px rgba(8, 28, 56, 0.22);
+  }
+
+  .glass-pill {
+    background: rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(18px) saturate(170%);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+  }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+/* Refine Mapbox default chrome to match the premium aesthetic */
+.mapboxgl-ctrl-logo,
+.mapboxgl-ctrl-attrib {
+  opacity: 0.35;
+}
+.mapboxgl-canvas {
+  outline: none;
+}
+
+/* ───────── Leaflet command map — premium light treatment ───────── */
+.leaflet-container {
+  background: #e7edf5;
+  font-family: var(--font-sans);
+  outline: none;
+}
+.leaflet-control-attribution,
+.leaflet-control-zoom {
+  display: none !important;
+}
+/* Apple-Maps-grade richness on the Voyager tiles */
+.leaflet-tile {
+  filter: saturate(1.07) contrast(1.02) brightness(1.012);
+}
+/* animated route flow (className set on the Leaflet polyline) */
+.cmd-flow {
+  animation: cmd-flow 4.5s linear infinite;
+}
+@keyframes cmd-flow {
+  to {
+    stroke-dashoffset: -340;
+  }
+}
+/* junction labels */
+.cmd-jlabel {
+  font: 800 11px var(--font-sans);
+  color: #0b1726;
+  letter-spacing: 0.01em;
+  text-shadow: 0 1px 2px #fff, 0 0 3px #fff, 0 0 6px rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+}
+/* facility hover tooltip → premium glass pill */
+.leaflet-tooltip.cmd-tip {
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid rgba(11, 23, 38, 0.08);
+  color: #0b1726;
+  font: 700 11px var(--font-sans);
+  border-radius: 9px;
+  box-shadow: 0 8px 24px rgba(8, 28, 56, 0.18);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  padding: 5px 10px;
+}
+.leaflet-tooltip.cmd-tip::before {
+  display: none;
+}
+
+/* ═══════════ Pushkara Mithra — reference design system ═══════════ */
+:root {
+  /* warm temple gold (matches header flourishes, emblem, center marker) */
+  --gold: #c8962c;
+  --gold-light: #e3b24a;
+  --gold-deep: #9a6f1f;
+  /* deep police / cosmic navy */
+  --navy: #16243f;
+  --navy-deep: #0b1430;
+  /* map route accents */
+  --route-green: #16a34a;
+  --route-purple: #7c3aed;
+  --route-blue: #2563eb;
+}
+
+@layer components {
+  /* The one solid floating-surface token every chrome card shares.
+     Solid white (not glass) — the reference reads crisp & premium. */
+  .surface {
+    background: #ffffff;
+    box-shadow: 0 10px 30px rgba(8, 28, 56, 0.12);
+    --tw-ring-inset: ;
+    box-shadow:
+      0 10px 30px rgba(8, 28, 56, 0.1),
+      0 1px 0 rgba(8, 28, 56, 0.02);
+    border: 1px solid rgba(8, 28, 56, 0.05);
+  }
+  .surface-lg {
+    background: #ffffff;
+    box-shadow: 0 18px 50px rgba(8, 28, 56, 0.16);
+    border: 1px solid rgba(8, 28, 56, 0.05);
+  }
+  /* gold ornamental hairline (header dividers / footer flourishes) */
+  .gold-rule {
+    background: linear-gradient(90deg, transparent, var(--gold-light), transparent);
+  }
+}
+
+/* ───────── Map markers (Leaflet divIcon) — reference teardrop pins ───────── */
+/* place / town label with crisp white halo so it reads on the basemap */
+.cmd-plabel {
+  font: 800 12px var(--font-sans);
+  color: #0b1726;
+  letter-spacing: 0.005em;
+  text-shadow: 0 1px 2px #fff, 0 0 3px #fff, 0 0 7px rgba(255, 255, 255, 0.95);
+  white-space: nowrap;
+}
+.cmd-plabel.is-hero {
+  font-weight: 900;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+}
+/* small caption under a marker (e.g. "Main Ghat") */
+.cmd-pin-cap {
+  font: 700 10px var(--font-sans);
+  color: #1e3a5f;
+  text-shadow: 0 1px 2px #fff, 0 0 4px #fff;
+  white-space: nowrap;
+}
+/* gold pulsing rings behind the Rajahmundry hero marker */
+.cmd-gold-ring {
+  animation: cmd-gold-pulse 2.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes cmd-gold-pulse {
+  0% { transform: scale(0.7); opacity: 0.5; }
+  100% { transform: scale(2.3); opacity: 0; }
+}
+/* route label pill anchored on a route line */
+.cmd-route-pill {
+  font: 800 11px var(--font-sans);
+  color: #fff;
+  letter-spacing: 0.01em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(8, 28, 56, 0.28);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+}
+
+/* ───────── Cosmic starfield (AI assistant button field) ───────── */
+.cmd-twinkle {
+  animation: cmd-twinkle 3.2s ease-in-out infinite;
+}
+@keyframes cmd-twinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+/* ═══════════ Premium GIS depth layer (subtle, GPU-cheap) ═══════════ */
+/* Living Godavari — a soft current + a slow breathing reflection sheen.
+   Drawn as wide low-opacity vector lines over the raster river, so it reads
+   as depth/light on the water, never as a hard shape. */
+.cmd-river-flow {
+  animation: cmd-river-flow 11s linear infinite;
+  will-change: stroke-dashoffset;
+}
+@keyframes cmd-river-flow { to { stroke-dashoffset: -360; } }
+.cmd-river-sheen {
+  animation: cmd-river-sheen 8s ease-in-out infinite;
+  will-change: opacity;
+}
+/* second reflection, phase-shifted, for a richer "alive water" read */
+.cmd-river-sheen-2 {
+  animation: cmd-river-sheen 6.5s ease-in-out 1.4s infinite;
+  will-change: opacity;
+}
+@keyframes cmd-river-sheen {
+  0%, 100% { opacity: 0.05; }
+  50% { opacity: 0.18; }
+}
+
+/* Premium markers — controlled elevation + glow + scale on hover/focus.
+   transform-origin at the pin tip so it lifts cleanly. GPU transforms only. */
+.cmd-pin {
+  transition: transform 0.24s cubic-bezier(0.22, 0.61, 0.36, 1), filter 0.24s ease;
+  transform-origin: bottom center;
+  will-change: transform;
+  cursor: pointer;
+  /* gentle fade-in when a layer is toggled on (opacity only — never fights the
+     hover-lift transform above) */
+  animation: cmd-pin-in 0.42s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+@keyframes cmd-pin-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.cmd-pin:hover,
+.cmd-pin:focus-visible {
+  transform: translateY(-4px) scale(1.14);
+  filter: drop-shadow(0 9px 14px rgba(8, 28, 56, 0.34));
+  outline: none;
+}
+.leaflet-marker-icon:has(.cmd-pin:hover) { z-index: 1200 !important; }
+
+/* Operational beacon — police/help centres get one calm pulse ring. */
+.cmd-beacon-ring {
+  animation: cmd-beacon 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform, opacity;
+}
+@keyframes cmd-beacon {
+  0% { transform: scale(0.6); opacity: 0.5; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+/* Crowd-density heat zone — soft floating breath (no particles). */
+.cmd-heat {
+  animation: cmd-heat 5.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+@keyframes cmd-heat {
+  0%, 100% { transform: scale(0.92); opacity: 0.55; }
+  50% { transform: scale(1.06); opacity: 0.8; }
+}
+
+/* Selected-route travelling glow — a bright segment runs the path. */
+.cmd-travel {
+  animation: cmd-travel 2.6s linear infinite;
+  will-change: stroke-dashoffset;
+}
+@keyframes cmd-travel { to { stroke-dashoffset: -480; } }
+
+/* ───────── Respect reduced-motion: still the product, just calm ───────── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .animate-marquee,
+  .cmd-flow,
+  .animate-float,
+  .animate-pulse,
+  .animate-pulse-ring,
+  .animate-ping,
+  .cmd-gold-ring,
+  .cmd-twinkle,
+  .animate-twinkle,
+  .animate-gold-pulse,
+  .animate-spin-slow,
+  .cmd-river-flow,
+  .cmd-river-sheen,
+  .cmd-river-sheen-2,
+  .cmd-beacon-ring,
+  .cmd-heat,
+  .cmd-travel,
+  .cmd-pin {
+    animation: none !important;
+  }
+  /* keep the lift, drop the motion blur cost */
+  .cmd-pin:hover,
+  .cmd-pin:focus-visible { transition: none !important; }
+}

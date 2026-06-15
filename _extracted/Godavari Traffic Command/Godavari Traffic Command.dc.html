@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.2/font/bootstrap-icons.min.css" rel="stylesheet">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  /* ════════════════════════════════════════════════════════════════════
+     GODAVARI COMMAND · PREMIUM LIGHT THEME
+     Re-theme the entire console by editing the tokens in :root below.
+     A ready-made "Night Ops" dark preset is included (commented) at the end.
+     ════════════════════════════════════════════════════════════════════ */
+  :root{
+    /* —— brand —— */
+    --brand:#2563eb; --brand-2:#3b82f6; --brand-strong:#1d4ed8; --brand-deep:#1e3a8a;
+    --brand-tint:rgba(37,99,235,.10); --brand-ring:rgba(37,99,235,.18);
+    /* —— status —— */
+    --ok:#0ea66b; --live:#10b981; --warn:#e8a317; --violet:#7c3aed; --danger:#dc2626;
+    /* —— ink (text) —— */
+    --ink:#0b1220; --ink-2:#27324a; --ink-3:#5b6b85; --ink-4:#90a0ba;
+    /* —— frosted glass —— */
+    --glass:linear-gradient(180deg,rgba(255,255,255,.82),rgba(255,255,255,.66));
+    --glass-2:linear-gradient(180deg,rgba(255,255,255,.94),rgba(255,255,255,.82));
+    --glass-blur:30px;
+    --edge:rgba(255,255,255,.9);
+    --hair:rgba(15,23,42,.08);
+    --hair-2:rgba(15,23,42,.05);
+    /* —— elevation —— */
+    --sh-1:0 1px 2px rgba(15,23,42,.06);
+    --sh-2:0 1px 2px rgba(15,23,42,.04),0 12px 34px rgba(15,23,42,.12);
+    --sh-3:0 2px 6px rgba(15,23,42,.06),0 26px 60px rgba(15,23,42,.20);
+    /* —— motion + radius —— */
+    --spring:cubic-bezier(.34,1.28,.5,1); --ease:cubic-bezier(.2,.7,.3,1.0);
+  }
+  html,body{margin:0;padding:0;height:100%;background:radial-gradient(120% 100% at 50% 0%,#eef3fb 0%,#e3eaf5 58%,#dbe3f0 100%);}
+  *{box-sizing:border-box;}
+  body{font-family:'Inter','Segoe UI',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;color:var(--ink-2);}
+  .leaflet-container{background:#e7edf5;font-family:inherit;outline:none;}
+  .leaflet-control-attribution,.leaflet-control-zoom{display:none!important;}
+  /* premium basemap tuning — gives CARTO Voyager an Apple-Maps-grade richness */
+  .leaflet-tile{filter:saturate(1.07) contrast(1.02) brightness(1.012);}
+
+  /* route flow + entrances (DO NOT rename apFlow — referenced by JS) */
+  .ap-flow{animation:apFlow 4.5s linear infinite;}
+  @keyframes apFlow{to{stroke-dashoffset:-340;}}
+  @keyframes apFadeUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:none;}}
+  @keyframes apRise{from{opacity:0;transform:translateY(22px) scale(.985);}to{opacity:1;transform:none;}}
+  @keyframes apPing{0%{transform:scale(.6);opacity:.7;}80%,100%{transform:scale(2.4);opacity:0;}}
+  @keyframes apBlink{0%,100%{opacity:1;}50%{opacity:.28;}}
+  @keyframes apSheen{0%{background-position:-140% 0;}100%{background-position:240% 0;}}
+
+  ::-webkit-scrollbar{width:8px;height:8px;}
+  ::-webkit-scrollbar-thumb{background:rgba(71,85,105,.26);border-radius:8px;}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(71,85,105,.44);}
+  ::-webkit-scrollbar-track{background:transparent;}
+
+  .ap-jlabel{font:800 11px Inter;color:#0b1220;letter-spacing:.01em;text-shadow:0 1px 2px #fff,0 0 3px #fff,0 0 6px rgba(255,255,255,.92);white-space:nowrap;}
+  input.ap-search::placeholder{color:#94a3b8;}
+
+  /* ——— frosted glass surface ——— */
+  .ap-glass{background:var(--glass);backdrop-filter:blur(var(--glass-blur)) saturate(180%);-webkit-backdrop-filter:blur(var(--glass-blur)) saturate(180%);border:1px solid var(--edge);box-shadow:0 0 0 1px var(--hair-2),var(--sh-2),inset 0 1px 0 rgba(255,255,255,.95);}
+
+  /* ——— controls ——— */
+  .ap-ctrl{transition:background .18s,transform .24s var(--spring),color .18s;}
+  .ap-ctrl:hover{background:var(--brand-tint)!important;color:var(--brand)!important;transform:translateY(-1px);}
+  .ap-ctrl:active{transform:scale(.9);}
+
+  /* ——— KPI cards (alive: lift + light sweep) ——— */
+  .ap-kpi{position:relative;overflow:hidden;transition:transform .3s var(--spring),box-shadow .25s,background .25s;}
+  .ap-kpi:hover{transform:translateY(-3px);box-shadow:var(--sh-2);}
+  .ap-kpi::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 32%,rgba(255,255,255,.6) 50%,transparent 68%);background-size:240% 100%;background-position:-140% 0;opacity:0;pointer-events:none;}
+  .ap-kpi:hover::after{opacity:1;animation:apSheen .95s var(--ease);}
+
+  .ap-row{transition:background .18s var(--ease),transform .26s var(--spring),border-color .18s,box-shadow .2s;}
+  .ap-row:hover{background:var(--brand-tint)!important;transform:translateX(3px);box-shadow:var(--sh-1);}
+
+  .ap-lyr{transition:background .16s var(--ease),transform .22s var(--spring);}
+  .ap-lyr:hover{background:rgba(15,23,42,.045);}
+
+  .ap-tab{transition:background .2s,color .2s,box-shadow .25s,transform .2s var(--spring);}
+  .ap-tab:active{transform:scale(.97);}
+
+  .ap-em{transition:background .2s,box-shadow .25s,transform .2s var(--spring),color .2s,border-color .2s;}
+  .ap-em:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(220,38,38,.22)!important;}
+  .ap-em:active{transform:scale(.96);}
+
+  input.ap-search{transition:border-color .2s,box-shadow .25s,background .2s,width .3s var(--spring);}
+  input.ap-search:focus{border-color:var(--brand)!important;box-shadow:0 0 0 4px var(--brand-ring),var(--sh-2)!important;background:#fff!important;width:272px!important;}
+
+  /* facility hover tooltips → premium light pill */
+  .leaflet-tooltip{background:rgba(255,255,255,.94)!important;border:1px solid var(--hair)!important;color:var(--ink)!important;font:700 11px Inter!important;border-radius:9px!important;box-shadow:var(--sh-2)!important;backdrop-filter:blur(10px);padding:5px 10px!important;}
+  .leaflet-tooltip-top:before{border-top-color:rgba(255,255,255,.94)!important;}
+
+  /* ════════════ RESPONSIVE — desktop · laptop · tablet · mobile · projector ════════════ */
+  @media (max-width:1240px){
+    .cc-kpi-opt{display:none!important;}
+    .cc-rightpanel{width:300px!important;}
+  }
+  @media (max-width:1080px){
+    .cc-kpis{display:none!important;}
+    .cc-div{display:none!important;}
+    .cc-live{display:none!important;}
+  }
+  @media (max-width:860px){
+    .cc-header{height:58px!important;border-radius:15px!important;gap:10px!important;}
+    .cc-brandtext .cc-title{font-size:13.5px!important;}
+    .cc-rightpanel{top:auto!important;bottom:12px!important;left:12px!important;right:12px!important;width:auto!important;height:42vh!important;}
+    .cc-detail{left:12px!important;right:12px!important;bottom:auto!important;top:70px!important;width:auto!important;}
+    .cc-leftctrl{top:auto!important;left:auto!important;right:12px!important;bottom:calc(42vh + 22px)!important;}
+    input.ap-search{width:152px!important;}
+    input.ap-search:focus{width:196px!important;}
+  }
+  @media (max-width:560px){
+    .cc-header{left:8px!important;right:8px!important;top:8px!important;height:54px!important;padding:0 8px!important;gap:8px!important;}
+    .cc-brandtext{display:none!important;}
+    .cc-leftctrl{display:none!important;}
+    .cc-detail{top:66px!important;left:8px!important;right:8px!important;}
+    .cc-rightpanel{bottom:8px!important;left:8px!important;right:8px!important;height:48vh!important;}
+    [data-emlabel]{display:none!important;}
+    .ap-em{padding:0 12px!important;}
+    .cc-kbd{display:none!important;}
+    .cc-clock .cc-date{display:none!important;}
+    input.ap-search{width:124px!important;padding-right:12px!important;}
+    input.ap-search:focus{width:160px!important;}
+  }
+
+  /* ════════════ OPTIONAL "NIGHT OPS" DARK PRESET ════════════
+     To switch to a dark command-center look, copy this block's contents
+     into :root (overriding the light tokens above):
+       --ink:#eef3fb; --ink-2:#cdd9ea; --ink-3:#93a4bd; --ink-4:#6b7c96;
+       --glass:linear-gradient(180deg,rgba(16,24,40,.72),rgba(10,16,30,.6));
+       --edge:rgba(255,255,255,.10); --hair:rgba(255,255,255,.09); --hair-2:rgba(255,255,255,.05);
+       --sh-2:0 18px 50px rgba(2,6,23,.5);
+     …and set html,body background to #070b14, .leaflet-container to #0a0f1c,
+     and swap the tile URLs in JS from voyager → dark_nolabels / dark_only_labels.
+     ════════════════════════════════════════════════════════════════════ */
+</style>
+</helmet>
+
+<div data-screen-label="Command Dashboard" style="position:relative;width:100vw;height:100vh;overflow:hidden;">
+
+  <div id="map-canvas" style="position:absolute;inset:0;background:#eef1f5;"></div>
+
+  <!-- ambient depth overlay (premium light vignette + faint brand corner glows) -->
+  <div style="position:absolute;inset:0;pointer-events:none;z-index:5;background:radial-gradient(120% 72% at 50% -12%,rgba(255,255,255,.55),rgba(255,255,255,0) 60%),radial-gradient(46% 52% at 0% 100%,rgba(37,99,235,.06),transparent 70%),radial-gradient(46% 52% at 100% 100%,rgba(124,58,237,.05),transparent 70%);"></div>
+
+  <!-- ===================== HEADER ===================== -->
+  <div class="ap-glass cc-header" style="position:absolute;top:14px;left:16px;right:16px;height:66px;display:flex;align-items:center;gap:14px;padding:0 14px 0 12px;z-index:40;border-radius:18px;animation:apFadeUp .55s var(--ease);">
+    <div class="cc-brand" style="display:flex;align-items:center;gap:12px;flex:none;">
+      <div style="position:relative;width:44px;height:44px;border-radius:13px;background:linear-gradient(140deg,#3b82f6,#1e3a8a);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 18px rgba(37,99,235,.42),inset 0 1px 0 rgba(255,255,255,.5);">
+        <i class="bi bi-shield-check" style="color:#fff;font-size:23px;"></i>
+      </div>
+      <div class="cc-brandtext" style="line-height:1.16;">
+        <div class="cc-title" style="font-size:15.5px;font-weight:800;letter-spacing:-.01em;color:var(--ink);">Godavari Pushkaralu 2027</div>
+        <div style="font-size:9px;font-weight:800;letter-spacing:.13em;color:var(--brand);">POLICE TRAFFIC DIVERSION COMMAND</div>
+      </div>
+    </div>
+
+    <div class="cc-div" style="width:1px;height:40px;background:var(--hair);flex:none;"></div>
+
+    <!-- KPIs -->
+    <div class="cc-kpis" style="display:flex;gap:9px;flex:none;">
+      <div class="ap-kpi" style="min-width:104px;padding:8px 13px;border-radius:13px;background:rgba(255,255,255,.5);border:1px solid var(--hair);border-left:3px solid var(--brand);box-shadow:var(--sh-1);">
+        <div style="display:flex;align-items:center;gap:6px;"><i class="bi bi-signpost-split-fill" style="font-size:10px;color:var(--brand);"></i><div style="font-size:8.5px;font-weight:800;letter-spacing:.07em;color:var(--ink-3);">TOTAL ROUTES</div></div>
+        <div style="font-size:20px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.05;margin-top:1px;"><span data-kpi-routes>14</span></div>
+      </div>
+      <div class="ap-kpi" style="min-width:104px;padding:8px 13px;border-radius:13px;background:rgba(255,255,255,.5);border:1px solid var(--hair);border-left:3px solid var(--live);box-shadow:var(--sh-1);">
+        <div style="display:flex;align-items:center;gap:6px;"><i class="bi bi-broadcast" style="font-size:10px;color:var(--ok);"></i><div style="font-size:8.5px;font-weight:800;letter-spacing:.07em;color:var(--ink-3);">ACTIVE DIVERSIONS</div></div>
+        <div style="font-size:20px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.05;margin-top:1px;"><span data-kpi-active>14</span> <span style="width:7px;height:7px;border-radius:50%;background:var(--live);box-shadow:0 0 8px var(--live);display:inline-block;animation:apBlink 1.5s ease-in-out infinite;"></span></div>
+      </div>
+      <div class="ap-kpi cc-kpi-opt" style="min-width:104px;padding:8px 13px;border-radius:13px;background:rgba(255,255,255,.5);border:1px solid var(--hair);border-left:3px solid var(--warn);box-shadow:var(--sh-1);">
+        <div style="display:flex;align-items:center;gap:6px;"><i class="bi bi-diagram-3-fill" style="font-size:10px;color:var(--warn);"></i><div style="font-size:8.5px;font-weight:800;letter-spacing:.07em;color:var(--ink-3);">KEY JUNCTIONS</div></div>
+        <div style="font-size:20px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.05;margin-top:1px;" data-kpi-junctions>13</div>
+      </div>
+      <div class="ap-kpi cc-kpi-opt" style="min-width:104px;padding:8px 13px;border-radius:13px;background:rgba(255,255,255,.5);border:1px solid var(--hair);border-left:3px solid var(--violet);box-shadow:var(--sh-1);">
+        <div style="display:flex;align-items:center;gap:6px;"><i class="bi bi-broadcast-pin" style="font-size:10px;color:var(--violet);"></i><div style="font-size:8.5px;font-weight:800;letter-spacing:.07em;color:var(--ink-3);">CONTROL ROOMS</div></div>
+        <div style="font-size:20px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.05;margin-top:1px;" data-kpi-control>6</div>
+      </div>
+    </div>
+
+    <div style="flex:1;"></div>
+
+    <!-- live status -->
+    <div class="cc-live" style="display:flex;align-items:center;gap:6px;flex:none;padding:6px 11px;border-radius:20px;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.26);">
+      <span style="width:7px;height:7px;border-radius:50%;background:var(--live);box-shadow:0 0 8px var(--live);animation:apBlink 1.6s ease-in-out infinite;"></span>
+      <span style="font-size:9.5px;font-weight:800;letter-spacing:.12em;color:var(--ok);">LIVE</span>
+    </div>
+
+    <!-- search (Spotlight-style) -->
+    <div class="cc-search" style="position:relative;flex:none;">
+      <i class="bi bi-search" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:13px;z-index:1;pointer-events:none;"></i>
+      <input class="ap-search" data-search list="ap-places" placeholder="Search town or route…" style="width:214px;height:40px;padding:0 62px 0 36px;border-radius:12px;border:1px solid var(--hair);background:rgba(255,255,255,.72);font-family:inherit;font-size:12.5px;font-weight:500;color:var(--ink);outline:none;box-shadow:var(--sh-1);">
+      <span class="cc-kbd" style="position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:9px;font-weight:800;color:#7e8ba3;background:rgba(15,23,42,.05);border:1px solid var(--hair);border-radius:6px;padding:3px 6px;pointer-events:none;letter-spacing:.03em;">Ctrl K</span>
+      <datalist id="ap-places"></datalist>
+    </div>
+    <button class="ap-em" data-act="emergency" style="flex:none;height:40px;padding:0 15px;border-radius:12px;border:1px solid rgba(220,38,38,.25);background:rgba(220,38,38,.08);cursor:pointer;font-family:inherit;font-size:11.5px;font-weight:800;letter-spacing:.02em;color:#dc2626;display:flex;align-items:center;gap:7px;box-shadow:var(--sh-1);">
+      <i class="bi bi-exclamation-octagon-fill" style="font-size:14px;"></i><span data-emlabel>Emergency Mode</span>
+    </button>
+    <div class="cc-clock" style="flex:none;display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;padding-left:2px;">
+      <div style="font-size:14px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:.02em;" data-clock>10:26:15</div>
+      <div class="cc-date" style="font-size:9px;font-weight:700;color:var(--ink-3);" data-date>13 Jun 2027</div>
+    </div>
+  </div>
+
+  <!-- ===================== LEFT MAP CONTROLS ===================== -->
+  <div class="cc-leftctrl" style="position:absolute;left:18px;top:96px;display:flex;flex-direction:column;gap:10px;z-index:30;">
+    <div class="ap-glass" style="display:flex;flex-direction:column;border-radius:14px;overflow:hidden;">
+      <button class="ap-ctrl" data-act="zoomin" title="Zoom in" style="width:42px;height:42px;border:none;background:transparent;cursor:pointer;font-size:17px;color:var(--ink-2);display:flex;align-items:center;justify-content:center;"><i class="bi bi-plus-lg"></i></button>
+      <div style="height:1px;background:var(--hair);"></div>
+      <button class="ap-ctrl" data-act="zoomout" title="Zoom out" style="width:42px;height:42px;border:none;background:transparent;cursor:pointer;font-size:17px;color:var(--ink-2);display:flex;align-items:center;justify-content:center;"><i class="bi bi-dash-lg"></i></button>
+    </div>
+    <button class="ap-ctrl ap-glass" data-act="reset" title="Reset view" style="width:42px;height:42px;border-radius:14px;cursor:pointer;font-size:15px;color:var(--brand);display:flex;align-items:center;justify-content:center;"><i class="bi bi-house-door-fill"></i></button>
+    <button class="ap-ctrl ap-glass" data-act="fitall" title="Fit all routes" style="width:42px;height:42px;border-radius:14px;cursor:pointer;font-size:15px;color:var(--ink-2);display:flex;align-items:center;justify-content:center;"><i class="bi bi-arrows-fullscreen"></i></button>
+  </div>
+
+  <!-- ===================== ROUTE DETAIL PANEL (hidden until select) ===================== -->
+  <div data-detail class="ap-glass cc-detail" style="display:none;position:absolute;left:18px;bottom:18px;width:344px;z-index:35;border-radius:18px;overflow:hidden;animation:apRise .42s var(--ease);">
+    <div data-detail-accent style="height:5px;background:var(--brand);"></div>
+    <div style="padding:15px 16px;">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+        <div style="min-width:0;">
+          <div style="font-size:9px;font-weight:800;letter-spacing:.1em;color:var(--ink-3);" data-detail-road>NH-216</div>
+          <div style="font-size:16px;font-weight:800;color:var(--ink);line-height:1.2;margin-top:3px;" data-detail-title>Diversion 1</div>
+        </div>
+        <button class="ap-ctrl" data-act="detail-close" style="width:28px;height:28px;border-radius:9px;border:1px solid var(--hair);background:rgba(255,255,255,.6);cursor:pointer;color:var(--ink-3);font-size:12px;display:flex;align-items:center;justify-content:center;flex:none;"><i class="bi bi-x-lg"></i></button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:13px;padding:10px 12px;border-radius:12px;background:rgba(37,99,235,.06);border:1px solid rgba(37,99,235,.14);">
+        <span style="font-size:11.5px;font-weight:800;color:var(--ink);" data-detail-from>Kathipudi</span>
+        <i class="bi bi-arrow-right-short" style="color:var(--brand);font-size:18px;"></i>
+        <span style="font-size:11.5px;font-weight:800;color:var(--ink);" data-detail-to>Ongole</span>
+        <div style="flex:1;"></div>
+        <span style="font-size:12px;font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums;" data-detail-km>395 KM</span>
+      </div>
+      <div style="margin-top:13px;">
+        <div style="font-size:8.5px;font-weight:800;letter-spacing:.09em;color:var(--ink-3);margin-bottom:7px;">INTERMEDIATE TOWNS</div>
+        <div data-detail-via style="display:flex;flex-wrap:wrap;gap:5px;"></div>
+      </div>
+      <div data-detail-jwrap style="margin-top:13px;">
+        <div style="font-size:8.5px;font-weight:800;letter-spacing:.09em;color:var(--ink-3);margin-bottom:7px;">KEY JUNCTIONS ON ROUTE</div>
+        <div data-detail-junctions style="display:flex;flex-wrap:wrap;gap:5px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== RIGHT PANEL ===================== -->
+  <div class="cc-rightpanel" style="position:absolute;top:90px;right:16px;bottom:18px;width:322px;display:flex;flex-direction:column;gap:11px;z-index:35;">
+
+    <!-- tabs (segmented control) -->
+    <div class="ap-glass" style="display:flex;gap:5px;padding:5px;border-radius:15px;flex:none;">
+      <button class="ap-tab" data-ptab="routes" style="flex:1;height:36px;border:none;border-radius:11px;cursor:pointer;font-family:inherit;font-size:11.5px;font-weight:800;background:linear-gradient(135deg,#3b82f6,#2563eb);color:#fff;box-shadow:0 4px 12px rgba(37,99,235,.4);display:flex;align-items:center;justify-content:center;gap:6px;"><i class="bi bi-signpost-split-fill" style="font-size:12px;"></i>Diversions</button>
+      <button class="ap-tab" data-ptab="layers" style="flex:1;height:36px;border:none;border-radius:11px;cursor:pointer;font-family:inherit;font-size:11.5px;font-weight:800;background:transparent;color:var(--ink-3);display:flex;align-items:center;justify-content:center;gap:6px;"><i class="bi bi-stack" style="font-size:12px;"></i>Layers</button>
+    </div>
+
+    <!-- ROUTES LIST -->
+    <div data-pane="routes" class="ap-glass" style="flex:1;min-height:0;display:flex;flex-direction:column;border-radius:18px;overflow:hidden;">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:13px 15px 11px;border-bottom:1px solid var(--hair);flex:none;">
+        <span style="font-size:10.5px;font-weight:800;letter-spacing:.07em;color:var(--ink-2);">TRAFFIC DIVERSION INDEX</span>
+        <span style="font-size:9px;font-weight:800;color:var(--brand);background:var(--brand-tint);padding:3px 9px;border-radius:20px;">14</span>
+      </div>
+      <div data-routelist style="overflow-y:auto;padding:7px 8px;"></div>
+    </div>
+
+    <!-- LAYERS -->
+    <div data-pane="layers" class="ap-glass" style="display:none;flex:1;min-height:0;flex-direction:column;border-radius:18px;overflow:hidden;">
+      <div style="padding:13px 15px 11px;border-bottom:1px solid var(--hair);flex:none;font-size:10.5px;font-weight:800;letter-spacing:.07em;color:var(--ink-2);">OPERATIONAL MAP LAYERS</div>
+      <div data-layerlist style="overflow-y:auto;padding:8px;"></div>
+    </div>
+  </div>
+
+  <!-- emergency banner -->
+  <div data-embanner class="cc-embanner" style="display:none;position:absolute;top:92px;left:50%;transform:translateX(-50%);z-index:38;padding:10px 22px;border-radius:30px;background:linear-gradient(135deg,#ef4444,#dc2626);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 12px 30px rgba(220,38,38,.42),inset 0 1px 0 rgba(255,255,255,.28);align-items:center;gap:11px;animation:apRise .4s var(--ease);">
+    <span style="width:8px;height:8px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff;animation:apBlink 1s ease-in-out infinite;"></span>
+    <span style="font-size:11.5px;font-weight:800;letter-spacing:.05em;color:#fff;">EMERGENCY MODE ACTIVE · HOSPITALS · POLICE · CONTROL ROOMS HIGHLIGHTED</span>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+
+  componentDidMount() {
+    // ---------- real coordinates [lng,lat] ----------
+    this.P = {
+      Kathipudi:[82.428,17.156], Yanam:[82.218,16.733], Machilipatnam:[81.139,16.187],
+      Ongole:[80.046,15.503], Vijayawada:[80.648,16.506], Tuni:[82.546,17.358],
+      Khammam:[80.151,17.247], Tiruvuru:[80.611,17.110], TNarsapuram:[80.78,17.06],
+      Jangareddygudem:[81.300,17.122], Koyyalagudem:[81.212,17.010], Nallajerla:[81.483,16.967],
+      Devarapalli:[81.598,17.097], Polavaram:[81.644,17.247], Gundugolanu:[81.353,16.783],
+      Tanuku:[81.681,16.752], Tadepalligudem:[81.527,16.814], Nidadavolu:[81.672,16.910],
+      Kovvur:[81.730,17.013], Rajahmundry:[81.804,16.999], Rajanagaram:[81.876,17.060],
+      Korukonda:[81.928,17.157], Gokavaram:[81.847,17.272], Vadisaleru:[82.00,17.08],
+      Dwarapudi:[81.951,17.018], Samalkota:[82.176,17.053], Pithapuram:[82.253,17.114],
+      Peddapuram:[82.139,17.078], Kirlampudi:[82.183,17.158], Prathipadu:[82.232,17.232],
+      Jaggampeta:[82.073,17.180], Mallisala:[81.962,17.221], Katravulapalli:[82.100,17.130],
+      Kakinada:[82.247,16.989], Turangi:[82.205,16.985], Anaparthi:[81.998,16.934],
+      Vemagiri:[81.823,16.967], Mandapeta:[81.929,16.866], Ravulapalem:[81.833,16.770],
+      Jonnada:[81.952,16.792], Kothapeta:[81.943,16.722], Amalapuram:[82.006,16.578],
+      Mummidivaram:[82.122,16.643], Ramachandrapuram:[82.027,16.838], Penugonda:[81.740,16.652],
+      Peravali:[81.658,16.832], Palakollu:[81.731,16.516], Narsapuram:[81.694,16.434],
+      Bhimavaram:[81.521,16.544], Undi:[81.450,16.600], Akiveedu:[81.378,16.594],
+      Kaikaluru:[81.211,16.553], Gudivada:[80.993,16.434], Pamarru:[80.960,16.345],
+      HanumanJunction:[80.900,16.620], Eluru:[81.103,16.713], Nuzvid:[80.848,16.788],
+      Ibrahimpatnam:[80.553,16.601], Guntur:[80.437,16.306], Chilakaluripeta:[80.165,16.089],
+      Bapatla:[80.467,15.904], Chirala:[80.367,15.824], Repalli:[80.829,16.018],
+      Annavaram:[82.41,17.28], Razole:[81.838,16.473]
+    };
+    this.NAME = {
+      Kathipudi:'Kathipudi', Yanam:'Yanam', Machilipatnam:'Machilipatnam', Ongole:'Ongole',
+      Vijayawada:'Vijayawada', Tuni:'Tuni', Khammam:'Khammam', Tiruvuru:'Tiruvuru',
+      TNarsapuram:'T. Narsapuram', Jangareddygudem:'Jangareddygudem', Koyyalagudem:'Koyyalagudem',
+      Nallajerla:'Nallajerla', Devarapalli:'Devarapalli', Polavaram:'Polavaram',
+      Gundugolanu:'Gundugolanu', Tanuku:'Tanuku', Tadepalligudem:'Tadepalligudem',
+      Nidadavolu:'Nidadavolu', Kovvur:'Kovvur', Rajahmundry:'Rajahmundry', Rajanagaram:'Rajanagaram',
+      Korukonda:'Korukonda', Gokavaram:'Gokavaram', Vadisaleru:'Vadisaleru', Dwarapudi:'Dwarapudi',
+      Samalkota:'Samalkota', Pithapuram:'Pithapuram', Peddapuram:'Peddapuram', Kirlampudi:'Kirlampudi',
+      Prathipadu:'Prathipadu', Jaggampeta:'Jaggampeta', Mallisala:'Mallisala', Katravulapalli:'Katravulapalli',
+      Kakinada:'Kakinada', Turangi:'Turangi (KKD)', Anaparthi:'Anaparthi', Vemagiri:'Vemagiri',
+      Mandapeta:'Mandapeta', Ravulapalem:'Ravulapalem', Jonnada:'Jonnada', Kothapeta:'Kothapeta',
+      Amalapuram:'Amalapuram', Mummidivaram:'Mummidivaram', Ramachandrapuram:'Ramachandrapuram',
+      Penugonda:'Penugonda', Peravali:'Peravali', Palakollu:'Palakollu', Narsapuram:'Narsapuram',
+      Bhimavaram:'Bhimavaram', Undi:'Undi', Akiveedu:'Akiveedu', Kaikaluru:'Kaikaluru',
+      Gudivada:'Gudivada', Pamarru:'Pamarru', HanumanJunction:'Hanuman Jn', Eluru:'Eluru',
+      Nuzvid:'Nuzvid', Ibrahimpatnam:'Ibrahimpatnam', Guntur:'Guntur', Chilakaluripeta:'Chilakaluripeta',
+      Bapatla:'Bapatla', Chirala:'Chirala', Repalli:'Repalli', Annavaram:'Annavaram', Razole:'Razole'
+    };
+
+    // ---------- 14 official diversions (exact colours from source map) ----------
+    const R = (no,color,road,from,via,to,km,wps) => ({no,color,road,from,via,to,km,wps});
+    this.ROUTES = [
+      R(1,'#ffd400','NH-216','Kathipudi',['Yanam','Machilipatnam'],'Ongole','395 KM',
+        ['Kathipudi','Kakinada','Yanam','Amalapuram','Razole','Narsapuram','Machilipatnam','Repalli','Bapatla','Chirala','Ongole']),
+      R(2,'#c2178f','NH-16','Ongole',['Vijayawada'],'Tuni','420 KM',
+        ['Ongole','Chilakaluripeta','Vijayawada','Eluru','Tadepalligudem','Nidadavolu','Rajahmundry','Dwarapudi','Samalkota','Pithapuram','Annavaram','Tuni']),
+      R(3,'#01b050','Green field NH-365BG','Khammam',['T. Narsapuram'],'Devarapalli','165 KM',
+        ['Khammam','Tiruvuru','TNarsapuram','Jangareddygudem','Nallajerla','Devarapalli']),
+      R(4,'#17375d','NH-216A','Gundugolanu',['Jonnada','Dwarapudi'],'Samalkota','160 KM',
+        ['Gundugolanu','Tadepalligudem','Ravulapalem','Jonnada','Mandapeta','Dwarapudi','Samalkota']),
+      R(5,'#01b0f1','NH-216A · NH-516D','Aswaraopeta',['Koyyalagudem','Tadepalligudem'],'Jonnada','138 KM',
+        ['Aswaraopeta','Koyyalagudem','Jangareddygudem','Tadepalligudem','Ravulapalem','Jonnada']),
+      R(6,'#1f4e96','NH-216 & NH-65','Palakollu',['Pamarru'],'Vijayawada','150 KM',
+        ['Palakollu','Bhimavaram','Akiveedu','Kaikaluru','Gudivada','Pamarru','Vijayawada']),
+      R(7,'#e07b1f','SH-40','Vemagiri',['Anaparthi'],'Samalkota','49 KM',
+        ['Vemagiri','Anaparthi','Samalkota']),
+      R(8,'#17375d','NH-216A','Turangi (KKD)',['Mandapeta'],'Jonnada','54 KM',
+        ['Turangi','Ramachandrapuram','Mandapeta','Jonnada']),
+      R(9,'#f23002','ADB Road (SH-15)','Samalkota',['Vadisaleru'],'Rajanagaram','34 KM',
+        ['Samalkota','Vadisaleru','Rajanagaram']),
+      R(10,'#7a7a7a','NH-216E','Amalapuram',['Kothapeta'],'Ravulapalem','32 KM',
+        ['Amalapuram','Kothapeta','Ravulapalem']),
+      R(11,'#1f4e96','NH-216A','Palakollu',['Penugonda'],'Peravali','28 KM',
+        ['Palakollu','Penugonda','Peravali']),
+      R(12,'#3f8a45','SH-170','Samalkota',['Kirlampudi'],'Prathipadu','26 KM',
+        ['Samalkota','Kirlampudi','Prathipadu']),
+      R(13,'#111111','SH-164','Peddapuram',['Katravulapalli'],'Jaggampeta','15 KM',
+        ['Peddapuram','Katravulapalli','Jaggampeta']),
+      R(14,'#7a352a','SH-164','Jaggampeta',['Mallisala'],'Gokavaram','48 KM',
+        ['Jaggampeta','Mallisala','Gokavaram'])
+    ];
+
+    // ---------- key junctions (interactive) ----------
+    this.JUNCTIONS = ['Kathipudi','Rajahmundry','Dwarapudi','Ravulapalem','Samalkota','Kakinada',
+      'Tadepalligudem','Gundugolanu','Eluru','Vijayawada','Amalapuram','Mandapeta','Jonnada'];
+
+    // ---------- facility layers (real named facilities at real coords) ----------
+    this.GHATS = [
+      ['Pushkar Ghat',[81.785,16.999]],['Kotilingala Ghat',[81.778,17.006]],
+      ['Saraswati Ghat',[81.783,17.012]],['Gowthami Ghat',[81.789,16.994]],
+      ['Kovvur Ghat',[81.731,17.017]],['Pattiseema Ghat',[81.62,17.21]],
+      ['Narsapuram Ghat',[81.694,16.432]]
+    ];
+    this.MEDICAL = [
+      ['GGH Rajahmundry',[81.786,17.001]],['GGH Kakinada',[82.238,16.957]],
+      ['Area Hospital Amalapuram',[82.008,16.580]],['DH Eluru',[81.103,16.713]],
+      ['GGH Vijayawada',[80.620,16.512]],['Area Hospital Mandapeta',[81.929,16.866]],
+      ['Area Hospital Ravulapalem',[81.833,16.770]],['Area Hospital Palakollu',[81.731,16.516]]
+    ];
+    this.POLICE = ['Rajahmundry','Kakinada','Samalkota','Mandapeta','Ravulapalem','Kothapeta',
+      'Amalapuram','Eluru','Bhimavaram','Palakollu','Narsapuram','Tadepalligudem','Nidadavolu',
+      'Kovvur','Anaparthi','Peddapuram','Pithapuram','Tuni','Jaggampeta','Gokavaram','Vijayawada','Gundugolanu']
+      .map(k=>[this.NAME[k]+' PS', this.P[k]]);
+    this.CONTROL = [
+      ['Pushkar Main Control Room',[81.785,16.999]],['District Control Room Kakinada',[82.247,16.989]],
+      ['District Control Room Rajahmundry',[81.804,16.999]],['District Control Room Eluru',[81.103,16.713]],
+      ['Konaseema Control Room Amalapuram',[82.006,16.578]],['NTR Control Room Vijayawada',[80.648,16.506]]
+    ];
+    this.PARKING = [
+      ['P1 Aryapuram',[81.800,16.985]],['P2 Kambala Tank',[81.792,16.965]],
+      ['P3 Kadiyam',[81.778,16.951]],['P4 Dhavaleswaram',[81.770,16.942]],
+      ['P5 Kovvur',[81.735,17.008]],['P6 Morampudi',[81.815,17.012]]
+    ];
+
+    this.routeLayers = {}; this.selected = null; this.emergency = false;
+    this.layerGroups = {}; this.markerGroups = {};
+    this.layerOn = { diversions:true, junctions:true, ghats:false, parking:false, medical:false, police:false, control:false, emergency:false };
+    this.REGION = [[15.45,79.85],[17.55,82.85]];
+    this.DELTA = [[16.45,81.30],[17.30,82.45]];
+
+    this.buildRouteList();
+    this.buildLayerList();
+    this.buildSearchOptions();
+    this.startClock();
+    this.animateKPIs();
+    this.wireUI();
+    this.initWhenReady(0);
+  }
+
+  // premium touch: count-up the header KPIs on mount (presentational only)
+  animateKPIs(){
+    const items=[['[data-kpi-routes]',14],['[data-kpi-active]',14],['[data-kpi-junctions]',13],['[data-kpi-control]',6]];
+    const raf=window.requestAnimationFrame?window.requestAnimationFrame.bind(window):(fn)=>setTimeout(()=>fn(Date.now()),16);
+    const now0=(window.performance&&performance.now)?performance.now():Date.now();
+    items.forEach(([sel,target],i)=>{
+      const el=document.querySelector(sel); if(!el) return;
+      const dur=850, delay=i*70, start=now0+delay;
+      const step=t=>{ const p=Math.max(0,Math.min(1,(t-start)/dur)); const e=1-Math.pow(1-p,3); el.textContent=Math.round(e*target); if(p<1) raf(step); };
+      raf(step);
+    });
+  }
+
+  componentWillUnmount(){ if(this._clk) clearInterval(this._clk); if(this.map){try{this.map.remove();}catch(e){}} }
+
+  pad(){ const w=window.innerWidth; return { paddingTopLeft:[w<1200?70:78,86], paddingBottomRight:[Math.min(360,Math.round(w*0.27)),40] }; }
+
+  startClock(){
+    const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const upd=()=>{ const d=new Date(); const p=n=>String(n).padStart(2,'0');
+      const c=document.querySelector('[data-clock]'); const dt=document.querySelector('[data-date]');
+      if(c) c.textContent=p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());
+      if(dt) dt.textContent=d.getDate()+' '+months[d.getMonth()]+' '+d.getFullYear(); };
+    upd(); this._clk=setInterval(upd,1000);
+  }
+
+  // ---------------- right panel: route index ----------------
+  buildRouteList(){
+    const host=document.querySelector('[data-routelist]'); if(!host) return;
+    host.innerHTML = this.ROUTES.map(r=>{
+      const numText = (r.color==='#ffd400')? '#3a2f00' : '#fff';
+      return '<div class="ap-row" data-row="'+r.no+'" style="display:flex;align-items:center;gap:11px;padding:10px 10px;border-radius:12px;cursor:pointer;border:1px solid transparent;margin-bottom:2px;">'
+        + '<div style="width:24px;height:24px;border-radius:8px;background:'+r.color+';color:'+numText+';font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 3px 9px '+r.color+'59;">'+r.no+'</div>'
+        + '<div style="min-width:0;flex:1;">'
+          + '<div style="font-size:12px;font-weight:700;color:var(--ink);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+r.from+' <i class="bi bi-arrow-right-short" style="font-size:13px;color:var(--ink-4);"></i> '+r.to+'</div>'
+          + '<div style="font-size:9.5px;color:var(--ink-3);line-height:1.25;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+r.road+' · '+r.via.join(', ')+'</div>'
+        + '</div>'
+        + '<span style="font-size:11px;font-weight:800;color:var(--ink-2);font-variant-numeric:tabular-nums;flex:none;">'+r.km.replace(' KM','')+'<span style="font-size:8px;color:var(--ink-4);font-weight:700;"> km</span></span>'
+      + '</div>';
+    }).join('');
+  }
+
+  buildLayerList(){
+    const host=document.querySelector('[data-layerlist]'); if(!host) return;
+    const items=[
+      ['diversions','Traffic Diversions','bi-signpost-split-fill','#3b82f6'],
+      ['junctions','Key Junctions','bi-diagram-3-fill','#22d3ee'],
+      ['ghats','Pushkar Ghats','bi-water','#38bdf8'],
+      ['parking','Parking Areas','bi-p-square-fill','#a78bfa'],
+      ['medical','Medical Facilities','bi-plus-square-fill','#f87171'],
+      ['police','Police Stations','bi-shield-fill-check','#60a5fa'],
+      ['control','Control Rooms','bi-broadcast-pin','#34d399'],
+      ['emergency','Emergency Routes','bi-exclamation-octagon-fill','#fb7185']
+    ];
+    host.innerHTML = items.map(([k,label,icon,col])=>{
+      const on=this.layerOn[k];
+      return '<div class="ap-lyr" data-layer="'+k+'" style="display:flex;align-items:center;gap:11px;padding:9px 9px;border-radius:12px;cursor:pointer;margin-bottom:2px;">'
+        + '<div style="width:32px;height:32px;border-radius:9px;background:'+col+'1f;color:'+col+';display:flex;align-items:center;justify-content:center;font-size:15px;flex:none;box-shadow:inset 0 0 0 1px '+col+'24;"><i class="bi '+icon+'"></i></div>'
+        + '<span style="flex:1;font-size:12px;font-weight:700;color:var(--ink-2);">'+label+'</span>'
+        + '<span data-sw="'+k+'" style="width:38px;height:22px;border-radius:20px;background:'+(on?'#2563eb':'rgba(15,23,42,.16)')+';position:relative;flex:none;transition:background .2s;box-shadow:inset 0 1px 2px rgba(15,23,42,.12);">'
+          + '<span style="position:absolute;top:2px;left:'+(on?'18px':'2px')+';width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(15,23,42,.35);transition:left .2s cubic-bezier(.34,1.28,.5,1);"></span></span>'
+      + '</div>';
+    }).join('');
+  }
+
+  buildSearchOptions(){
+    const dl=document.querySelector('#ap-places'); if(!dl) return;
+    let opts = Object.keys(this.P).map(k=>'<option value="'+this.NAME[k]+'">');
+    this.ROUTES.forEach(r=>opts.push('<option value="Route '+r.no+'">'));
+    dl.innerHTML = opts.join('');
+  }
+
+  // ---------------- map ----------------
+  initWhenReady(n){ if(window.L){this.initMap();return;} if(n>200)return; setTimeout(()=>this.initWhenReady(n+1),80); }
+
+  initMap(){
+    const map=L.map('map-canvas',{zoomControl:false,attributionControl:false,minZoom:6,maxZoom:16,zoomSnap:0.25,
+      maxBounds:[[13.5,77.0],[20.0,85.5]],maxBoundsViscosity:0.5});
+    this.map=map; window.__apMap=map;
+    const ret=(window.devicePixelRatio>1)?'@2x':'';
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}'+ret+'.png',
+      {subdomains:'abcd',maxZoom:19,crossOrigin:true,keepBuffer:4,updateWhenIdle:false}).addTo(map);
+    map.createPane('apRoutes'); map.getPane('apRoutes').style.zIndex=420;
+    this.routeRenderer=L.svg({pane:'apRoutes',padding:0.8}).addTo(map);
+    map.createPane('apLabels'); const lp=map.getPane('apLabels'); lp.style.zIndex=460; lp.style.pointerEvents='none';
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}'+ret+'.png',
+      {subdomains:'abcd',maxZoom:19,crossOrigin:true,pane:'apLabels',opacity:0.92}).addTo(map);
+    map.createPane('apJn'); map.getPane('apJn').style.zIndex=500;
+    map.createPane('apFac'); map.getPane('apFac').style.zIndex=490;
+
+    map.fitBounds(this.DELTA, this.pad());
+    map.whenReady(()=>setTimeout(()=>map.invalidateSize(),60));
+
+    this.buildRoutes();
+    this.addJunctions();
+    this.buildFacilityGroups();
+  }
+
+  async osrm(coords){
+    try{
+      const path=coords.map(c=>c[0]+','+c[1]).join(';');
+      const url='https://router.project-osrm.org/route/v1/driving/'+path+'?overview=full&geometries=geojson';
+      const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),8000);
+      const res=await fetch(url,{signal:ctrl.signal}); clearTimeout(t);
+      const j=await res.json();
+      if(j.routes&&j.routes[0]) return j.routes[0].geometry.coordinates;
+    }catch(e){}
+    return coords;
+  }
+
+  buildRoutes(){
+    // draw straight-line versions immediately, then upgrade to road geometry in parallel
+    this.ROUTES.forEach(r=>{
+      const ll=r.wps.map(n=>{const c=this.P[n];return c?[c[1],c[0]]:null;}).filter(Boolean);
+      this.addRoute(r,ll);
+    });
+    this.ROUTES.forEach(r=>{
+      const coords=r.wps.map(n=>this.P[n]).filter(Boolean);
+      this.osrm(coords).then(road=>{ if(road&&road.length>coords.length){ this.upgradeRoute(r.no, road.map(c=>[c[1],c[0]])); } });
+    });
+  }
+
+  addRoute(r,latlngs){
+    const common={pane:'apRoutes',renderer:this.routeRenderer,lineCap:'round',lineJoin:'round'};
+    const casing=L.polyline(latlngs,Object.assign({},common,{color:'#ffffff',weight:6,opacity:.9}));
+    const glow=L.polyline(latlngs,Object.assign({},common,{color:r.color,weight:14,opacity:0}));
+    const line=L.polyline(latlngs,Object.assign({},common,{color:r.color,weight:3.4,opacity:.62}));
+    const flow=L.polyline(latlngs,Object.assign({},common,{color:'#ffffff',weight:2.4,opacity:0,dashArray:'1 16',className:'ap-flow'}));
+    const group=L.layerGroup([glow,casing,line,flow]).addTo(this.map);
+    line.on('click',()=>this.selectRoute(r.no));
+    casing.on('click',()=>this.selectRoute(r.no));
+    this.routeLayers[r.no]={group,glow,casing,line,flow,r,latlngs};
+  }
+
+  upgradeRoute(no,latlngs){
+    const o=this.routeLayers[no]; if(!o) return;
+    o.glow.setLatLngs(latlngs); o.casing.setLatLngs(latlngs); o.line.setLatLngs(latlngs); o.flow.setLatLngs(latlngs);
+    o.latlngs=latlngs;
+    if(this.selected===no) this.applySelectionStyles();
+  }
+
+  // ---------------- junctions ----------------
+  addJunctions(){
+    this.junctionMarkers=[];
+    this.JUNCTIONS.forEach(k=>{
+      const c=this.P[k]; if(!c) return;
+      const html='<div style="display:flex;flex-direction:column;align-items:center;transform:translateY(-3px);">'
+        + '<div style="width:15px;height:15px;background:#fff;border:2.5px solid #2563eb;border-radius:50%;box-shadow:0 2px 6px rgba(37,99,235,.4);display:flex;align-items:center;justify-content:center;">'
+          + '<span style="width:5px;height:5px;border-radius:50%;background:#2563eb;"></span></div>'
+        + '<span class="ap-jlabel" style="margin-top:2px;">'+this.NAME[k]+'</span></div>';
+      const m=L.marker([c[1],c[0]],{pane:'apJn',icon:L.divIcon({className:'',html,iconSize:[90,38],iconAnchor:[45,9]})}).addTo(this.map);
+      m.on('click',()=>this.map.flyTo([c[1],c[0]],11,{duration:.8}));
+      this.junctionMarkers.push(m);
+    });
+  }
+
+  facIcon(c,icon,col,pane){
+    const html='<div style="width:24px;height:24px;border-radius:7px;background:'+col+';color:#fff;border:2px solid #fff;box-shadow:0 3px 8px rgba(15,23,42,.3);display:flex;align-items:center;justify-content:center;font-size:12px;"><i class="bi '+icon+'"></i></div>';
+    return L.marker([c[1],c[0]],{pane:pane||'apFac',icon:L.divIcon({className:'',html,iconSize:[24,24],iconAnchor:[12,12]})});
+  }
+
+  buildFacilityGroups(){
+    const mk=(arr,icon,col)=>{ const g=L.layerGroup(); arr.forEach(([name,c])=>{ const m=this.facIcon(c,icon,col); m.bindTooltip(name,{direction:'top',offset:[0,-10]}); g.addLayer(m); }); return g; };
+    this.layerGroups.ghats=mk(this.GHATS,'bi-water','#0ea5e9');
+    this.layerGroups.parking=mk(this.PARKING,'bi-p-square-fill','#7c3aed');
+    this.layerGroups.medical=mk(this.MEDICAL,'bi-plus-lg','#dc2626');
+    this.layerGroups.police=mk(this.POLICE,'bi-shield-fill','#1e40af');
+    this.layerGroups.control=mk(this.CONTROL,'bi-broadcast-pin','#16a34a');
+    // emergency corridors: ADB road (route 9) + Samalkota-Kakinada link, drawn red dashed
+    const ec=L.layerGroup();
+    const corr=[['Samalkota','Vadisaleru','Rajanagaram','Rajahmundry'],['Samalkota','Kakinada'],['Rajahmundry','Kovvur']];
+    corr.forEach(seg=>{ const ll=seg.map(n=>{const c=this.P[n];return [c[1],c[0]];});
+      ec.addLayer(L.polyline(ll,{pane:'apRoutes',renderer:this.routeRenderer,color:'#dc2626',weight:4,opacity:.85,dashArray:'7 6',lineCap:'round'})); });
+    this.layerGroups.emergency=ec;
+  }
+
+  // ---------------- selection ----------------
+  selectRoute(no){
+    this.selected=no;
+    this.applySelectionStyles();
+    const r=this.routeLayers[no]; if(r){ try{ this.map.fitBounds(L.polyline(r.latlngs).getBounds(),Object.assign({maxZoom:11.5,duration:.9,animate:true},this.pad())); }catch(e){} }
+    this.showDetail(this.ROUTES[no-1]);
+    document.querySelectorAll('[data-row]').forEach(el=>{
+      const on=+el.getAttribute('data-row')===no;
+      el.style.background=on?'rgba(37,99,235,.12)':'transparent';
+      el.style.borderColor=on?'rgba(37,99,235,.35)':'transparent';
+    });
+  }
+
+  applySelectionStyles(){
+    const sel=this.selected;
+    Object.values(this.routeLayers).forEach(o=>{
+      const isSel = o.r.no===sel;
+      if(sel==null){ o.line.setStyle({opacity:.62,weight:3.4}); o.casing.setStyle({opacity:.9,weight:6}); o.glow.setStyle({opacity:0}); o.flow.setStyle({opacity:0}); }
+      else if(isSel){ o.glow.setStyle({opacity:.22,weight:16}); o.casing.setStyle({opacity:1,weight:8}); o.line.setStyle({opacity:1,weight:5}); o.flow.setStyle({opacity:.9}); o.line.bringToFront(); o.flow.bringToFront(); }
+      else { o.glow.setStyle({opacity:0}); o.casing.setStyle({opacity:.25,weight:5}); o.line.setStyle({opacity:.14,weight:2.6}); o.flow.setStyle({opacity:0}); }
+    });
+  }
+
+  clearSelection(){
+    this.selected=null; this.applySelectionStyles();
+    const d=document.querySelector('[data-detail]'); if(d) d.style.display='none';
+    document.querySelectorAll('[data-row]').forEach(el=>{ el.style.background='transparent'; el.style.borderColor='transparent'; });
+  }
+
+  showDetail(r){
+    const set=(s,v)=>{const e=document.querySelector(s); if(e)e.textContent=v;};
+    document.querySelector('[data-detail]').style.display='block';
+    document.querySelector('[data-detail-accent]').style.background=r.color;
+    set('[data-detail-road]', 'DIVERSION '+r.no+' · '+r.road.toUpperCase());
+    set('[data-detail-title]', r.from+' → '+r.to);
+    set('[data-detail-from]', r.from); set('[data-detail-to]', r.to); set('[data-detail-km]', r.km);
+    const chip=(t,c)=>'<span style="font-size:10px;font-weight:700;color:var(--ink-2);background:rgba(15,23,42,.05);border:1px solid var(--hair);padding:4px 9px;border-radius:8px;">'+t+'</span>';
+    const viaNames=r.wps.slice(1,-1).map(n=>this.NAME[n]||n);
+    document.querySelector('[data-detail-via]').innerHTML = viaNames.length? viaNames.map(t=>chip(t)).join('') : chip('Direct');
+    const jns=r.wps.filter(n=>this.JUNCTIONS.includes(n)).map(n=>this.NAME[n]);
+    const jwrap=document.querySelector('[data-detail-jwrap]');
+    if(jns.length){ jwrap.style.display='block'; document.querySelector('[data-detail-junctions]').innerHTML=jns.map(t=>'<span style="font-size:10px;font-weight:800;color:#1d4ed8;background:rgba(37,99,235,.1);border:1px solid rgba(37,99,235,.22);padding:4px 9px;border-radius:8px;">'+t+'</span>').join(''); }
+    else jwrap.style.display='none';
+  }
+
+  // ---------------- layers ----------------
+  setLayer(k,on){
+    this.layerOn[k]=on;
+    const sw=document.querySelector('[data-sw="'+k+'"]');
+    if(sw){ sw.style.background=on?'#2563eb':'rgba(15,23,42,.16)'; sw.firstElementChild.style.left=on?'18px':'2px'; }
+    if(!this.map) return;
+    if(k==='diversions'){ Object.values(this.routeLayers).forEach(o=>{ if(on){if(!this.map.hasLayer(o.group))o.group.addTo(this.map);} else {if(this.map.hasLayer(o.group))this.map.removeLayer(o.group);} }); }
+    else if(k==='junctions'){ (this.junctionMarkers||[]).forEach(m=>{ if(on){if(!this.map.hasLayer(m))m.addTo(this.map);} else {if(this.map.hasLayer(m))this.map.removeLayer(m);} }); }
+    else { const g=this.layerGroups[k]; if(g){ if(on){if(!this.map.hasLayer(g))g.addTo(this.map);} else {if(this.map.hasLayer(g))this.map.removeLayer(g);} } }
+  }
+
+  toggleEmergency(){
+    this.emergency=!this.emergency;
+    const btn=document.querySelector('[data-act="emergency"]'); const lbl=document.querySelector('[data-emlabel]'); const ban=document.querySelector('[data-embanner]');
+    if(this.emergency){
+      btn.style.background='linear-gradient(135deg,#ef4444,#dc2626)'; btn.style.color='#fff'; btn.style.borderColor='#dc2626'; btn.style.boxShadow='0 8px 20px rgba(220,38,38,.42)'; if(lbl)lbl.textContent='Exit Emergency';
+      if(ban)ban.style.display='flex';
+      ['medical','police','control','emergency'].forEach(k=>this.setLayer(k,true));
+      Object.values(this.routeLayers).forEach(o=>{ o.line.setStyle({opacity:.12}); o.casing.setStyle({opacity:.2}); o.glow.setStyle({opacity:0}); o.flow.setStyle({opacity:0}); });
+    } else {
+      btn.style.background='rgba(220,38,38,.08)'; btn.style.color='#dc2626'; btn.style.borderColor='rgba(220,38,38,.25)'; btn.style.boxShadow='var(--sh-1)'; if(lbl)lbl.textContent='Emergency Mode';
+      if(ban)ban.style.display='none';
+      ['medical','police','control','emergency'].forEach(k=>this.setLayer(k,false));
+      this.selected=null; this.applySelectionStyles();
+      document.querySelectorAll('[data-row]').forEach(el=>{el.style.background='transparent';el.style.borderColor='transparent';});
+    }
+  }
+
+  // ---------------- search ----------------
+  runSearch(q){
+    if(!q) return; q=q.trim();
+    const rm=q.match(/route\s*(\d+)/i) || q.match(/^(\d+)$/);
+    if(rm){ const n=+rm[1]; if(this.routeLayers[n]){ this.setPanelTab('routes'); this.selectRoute(n); return; } }
+    const key=Object.keys(this.NAME).find(k=>this.NAME[k].toLowerCase()===q.toLowerCase())
+      || Object.keys(this.NAME).find(k=>this.NAME[k].toLowerCase().startsWith(q.toLowerCase()))
+      || Object.keys(this.NAME).find(k=>this.NAME[k].toLowerCase().includes(q.toLowerCase()));
+    if(key){ const c=this.P[key]; this.map.flyTo([c[1],c[0]],12,{duration:1}); this.flashPin(c); }
+  }
+
+  flashPin(c){
+    const html='<div style="position:relative;width:20px;height:20px;"><span style="position:absolute;inset:0;border-radius:50%;background:#2563eb;opacity:.5;animation:apPing 1.4s ease-out 3;"></span><span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:11px;height:11px;border-radius:50%;background:#2563eb;border:2px solid #fff;"></span></div>';
+    const m=L.marker([c[1],c[0]],{pane:'apJn',icon:L.divIcon({className:'',html,iconSize:[20,20],iconAnchor:[10,10]})}).addTo(this.map);
+    setTimeout(()=>{try{this.map.removeLayer(m);}catch(e){}},4500);
+  }
+
+  setPanelTab(which){
+    document.querySelectorAll('[data-ptab]').forEach(b=>{ const on=b.getAttribute('data-ptab')===which;
+      b.style.background=on?'linear-gradient(135deg,#3b82f6,#2563eb)':'transparent'; b.style.color=on?'#fff':'var(--ink-3)'; b.style.boxShadow=on?'0 4px 12px rgba(37,99,235,.4)':'none'; });
+    document.querySelectorAll('[data-pane]').forEach(p=>{ p.style.display = p.getAttribute('data-pane')===which ? 'flex':'none'; });
+  }
+
+  wireUI(){
+    document.addEventListener('click',(e)=>{
+      const row=e.target.closest('[data-row]'); if(row){ this.selectRoute(+row.getAttribute('data-row')); return; }
+      const lyr=e.target.closest('[data-layer]'); if(lyr){ const k=lyr.getAttribute('data-layer'); this.setLayer(k,!this.layerOn[k]); return; }
+      const tab=e.target.closest('[data-ptab]'); if(tab){ this.setPanelTab(tab.getAttribute('data-ptab')); return; }
+      const act=e.target.closest('[data-act]'); if(act){ this.doAct(act.getAttribute('data-act')); return; }
+    });
+    const si=document.querySelector('[data-search]');
+    if(si){ si.addEventListener('keydown',e=>{ if(e.key==='Enter'){ this.runSearch(si.value); } });
+      si.addEventListener('change',()=>this.runSearch(si.value)); }
+    // premium touch: Ctrl/⌘+K focuses the search (Spotlight-style) — purely additive
+    document.addEventListener('keydown',e=>{ if((e.metaKey||e.ctrlKey)&&(e.key==='k'||e.key==='K')){ e.preventDefault(); const s=document.querySelector('[data-search]'); if(s){ s.focus(); if(s.select) s.select(); } } });
+  }
+
+  doAct(a){
+    if(!this.map && ['zoomin','zoomout','reset','fitall'].includes(a)) return;
+    if(a==='zoomin') this.map.zoomIn();
+    else if(a==='zoomout') this.map.zoomOut();
+    else if(a==='reset'){ this.clearSelection(); this.map.fitBounds(this.DELTA,this.pad()); }
+    else if(a==='fitall'){ this.clearSelection(); this.map.fitBounds(this.REGION,this.pad()); }
+    else if(a==='detail-close') this.clearSelection();
+    else if(a==='emergency') this.toggleEmergency();
+  }
+}
+</script>
+</body>
+</html>
