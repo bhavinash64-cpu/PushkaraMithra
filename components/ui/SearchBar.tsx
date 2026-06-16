@@ -60,7 +60,7 @@ export function SearchBar({ onSearch, className }: Props) {
       <Search
         aria-hidden
         className={cn(
-          "h-4 w-4 shrink-0 transition-colors duration-200",
+          "h-[14px] w-[14px] shrink-0 transition-colors duration-200",
           focused ? "text-brand" : "text-ink-muted group-hover:text-ink-soft",
         )}
       />

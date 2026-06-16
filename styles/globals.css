@@ -6,6 +6,8 @@
 @import "mapbox-gl/dist/mapbox-gl.css";
 /* Leaflet base styles for the real command basemap */
 @import "leaflet/dist/leaflet.css";
+/* Marker clustering (command center) */
+@import "leaflet.markercluster/dist/MarkerCluster.css";
 
 :root {
   --font-sans: "SF Pro Display", "Inter", system-ui;
@@ -128,9 +130,10 @@ body {
 .leaflet-control-zoom {
   display: none !important;
 }
-/* Apple-Maps-grade richness on the Voyager tiles */
+/* Cleaner, lighter, slightly desaturated Voyager base so the soft route
+   palette reads as the hero (Apple-Maps calm). Scoped dark .cc-map overrides this. */
 .leaflet-tile {
-  filter: saturate(1.07) contrast(1.02) brightness(1.012);
+  filter: saturate(0.82) brightness(1.05) contrast(0.97);
 }
 /* animated route flow (className set on the Leaflet polyline) */
 .cmd-flow {
@@ -319,9 +322,10 @@ body {
   50% { transform: scale(1.06); opacity: 0.8; }
 }
 
-/* Selected-route travelling glow — a bright segment runs the path. */
+/* Route travelling current — continuous medium-speed flow on every corridor.
+   The selected corridor overrides animation-duration inline to flow faster. */
 .cmd-travel {
-  animation: cmd-travel 2.6s linear infinite;
+  animation: cmd-travel 5s linear infinite;
   will-change: stroke-dashoffset;
 }
 @keyframes cmd-travel { to { stroke-dashoffset: -480; } }
@@ -359,4 +363,106 @@ body {
   /* keep the lift, drop the motion blur cost */
   .cmd-pin:hover,
   .cmd-pin:focus-visible { transition: none !important; }
+}
+
+/* ═══════════════ COMMAND CENTER — dark GIS ops theme (scoped) ═══════════════ */
+/* Everything here is prefixed cc- or scoped under .cc-root / .cc-map, so it
+   never affects the light public Pushkara Mithra app. */
+.cc-root {
+  --cc-cyan: #22d3ee;
+  --cc-blue: #3b82f6;
+  --cc-amber: #fbbf24;
+  --cc-red: #f0506e;
+  background:
+    radial-gradient(120% 120% at 80% -10%, rgba(34, 211, 238, 0.08), transparent 45%),
+    radial-gradient(100% 100% at 0% 110%, rgba(59, 130, 246, 0.08), transparent 45%),
+    #070d1a;
+  color: #e8eefc;
+  font-feature-settings: "ss01", "cv01", "tnum";
+}
+
+/* Glassmorphism command panels */
+.cc-glass {
+  background: linear-gradient(160deg, rgba(15, 26, 48, 0.72), rgba(9, 16, 31, 0.62));
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  border: 1px solid rgba(120, 160, 220, 0.14);
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(160, 200, 255, 0.08);
+}
+.cc-glass-soft {
+  background: rgba(13, 22, 41, 0.5);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  border: 1px solid rgba(120, 160, 220, 0.1);
+}
+.cc-hairline { border-color: rgba(120, 160, 220, 0.12); }
+
+/* Accent text / dot glows */
+.cc-glow-cyan { box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.35), 0 0 14px rgba(34, 211, 238, 0.4); }
+.cc-text-glow { text-shadow: 0 0 18px rgba(34, 211, 238, 0.35); }
+
+/* Thin dark scrollbar */
+.cc-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+.cc-scroll::-webkit-scrollbar-thumb { background: rgba(120, 160, 220, 0.22); border-radius: 99px; }
+.cc-scroll::-webkit-scrollbar-track { background: transparent; }
+.cc-scroll { scrollbar-width: thin; scrollbar-color: rgba(120,160,220,0.22) transparent; }
+
+/* ── Dark Leaflet map ── */
+.cc-map { background: #060b16; }
+.cc-map .leaflet-container { background: #060b16; font-family: var(--font-sans); outline: none; }
+.cc-map .leaflet-control-attribution,
+.cc-map .leaflet-control-zoom { display: none !important; }
+/* subtle contrast lift on the dark tiles */
+.cc-map .leaflet-tile { filter: saturate(1.05) brightness(1.04) contrast(1.04); }
+.cc-map .leaflet-tooltip.cc-tip {
+  background: rgba(10, 18, 34, 0.92);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  color: #dceefc; font: 700 11px var(--font-sans);
+  border-radius: 8px; padding: 4px 9px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.cc-map .leaflet-tooltip.cc-tip::before { display: none; }
+
+/* district label nodes */
+.cc-dnode-label {
+  font: 700 11px var(--font-sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #cfe0ff;
+  text-shadow: 0 0 8px rgba(0, 0, 0, 0.9), 0 1px 2px #000;
+  white-space: nowrap;
+}
+.cc-dnode-sub { font: 600 9px var(--font-sans); color: #6f86b0; letter-spacing: 0.04em; }
+
+/* operational marker pulse (police / drones / incidents) */
+.cc-pulse { animation: cc-pulse 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+@keyframes cc-pulse {
+  0% { transform: scale(0.55); opacity: 0.65; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+.cc-marker { transition: transform 0.2s cubic-bezier(0.22,0.61,0.36,1), filter 0.2s ease; transform-origin: center; }
+.cc-marker:hover { transform: scale(1.28); filter: drop-shadow(0 0 8px currentColor); z-index: 1000; }
+.cc-pin-in { animation: cc-pin-in 0.4s cubic-bezier(0.22,0.61,0.36,1) both; }
+@keyframes cc-pin-in { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: scale(1); } }
+
+/* incident-feed sweep + ticker */
+.cc-sweep { animation: cc-sweep 3.4s linear infinite; }
+@keyframes cc-sweep { to { transform: translateX(250%); } }
+
+/* markercluster — themed glass clusters */
+.cc-map .marker-cluster { background: transparent; }
+.cc-map .marker-cluster div {
+  width: 38px; height: 38px; margin: 1px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle, rgba(34,211,238,0.35), rgba(13,22,41,0.85));
+  border: 1.5px solid rgba(34, 211, 238, 0.6);
+  color: #eafcff; font: 800 12px var(--font-sans);
+  box-shadow: 0 0 16px rgba(34, 211, 238, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-pulse, .cc-marker, .cc-pin-in, .cc-sweep { animation: none !important; transition: none !important; }
 }
