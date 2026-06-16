@@ -235,17 +235,24 @@ body {
   0% { transform: scale(0.7); opacity: 0.5; }
   100% { transform: scale(2.3); opacity: 0; }
 }
-/* route label pill anchored on a route line */
+/* numbered route shield anchored at a corridor midpoint */
 .cmd-route-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 21px;
+  height: 20px;
+  padding: 0 5px;
   font: 800 11px var(--font-sans);
   color: #fff;
   letter-spacing: 0.01em;
-  padding: 3px 9px;
   border-radius: 999px;
   white-space: nowrap;
-  box-shadow: 0 4px 12px rgba(8, 28, 56, 0.28);
-  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 3px 10px rgba(8, 28, 56, 0.3);
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  transition: transform 0.18s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
+.cmd-route-pill:hover { transform: scale(1.18); }
 
 /* ───────── Cosmic starfield (AI assistant button field) ───────── */
 .cmd-twinkle {

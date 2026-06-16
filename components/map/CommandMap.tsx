@@ -280,20 +280,27 @@ export function CommandMap({ command }: Props) {
         dashArray: "14 26", className: "cmd-travel",
       });
       const group = L.layerGroup([glow, casing, line, flow]).addTo(map);
-      line.on("click", () => selectRoute(r.no));
-      casing.on("click", () => selectRoute(r.no));
-      routeLayersRef.current[r.no] = { group, glow, casing, line, flow, latlngs: ll, pill: null, hero, col };
+      const o = (routeLayersRef.current[r.no] = { group, glow, casing, line, flow, latlngs: ll, pill: null, hero, col });
+      // click any stroke (or the shield) to focus the corridor
+      const pick = () => selectRoute(r.no);
+      line.on("click", pick); casing.on("click", pick);
+      // hover preview — gently thicken the corridor while nothing is selected
+      const over = () => { if (selectedRef.current == null) { o.casing.setStyle({ weight: 7 }); o.line.setStyle({ weight: 5.25 }); o.casing.bringToFront(); o.line.bringToFront(); o.flow.bringToFront(); } };
+      const out = () => { if (selectedRef.current == null) applySelection(); };
+      line.on("mouseover", over); line.on("mouseout", out);
+      casing.on("mouseover", over); casing.on("mouseout", out);
 
-      const tint = ROUTE_TINT[r.no];
-      if (tint && ll.length) {
+      // numbered route shield at the corridor midpoint — EVERY corridor is labelled
+      if (ll.length) {
         const mid = ll[Math.floor(ll.length / 2)];
-        const pillHtml = `<span class="cmd-route-pill" style="background:${tint.color}">${tint.label}</span>`;
+        const pillHtml = `<span class="cmd-route-pill" style="background:${col};pointer-events:auto;cursor:pointer">${r.no}</span>`;
         const pill = L.marker(mid, {
           pane: "apRoutePills",
-          icon: L.divIcon({ className: "", html: pillHtml, iconSize: [60, 22], iconAnchor: [30, 11] }),
+          icon: L.divIcon({ className: "", html: pillHtml, iconSize: [26, 22], iconAnchor: [13, 11] }),
         });
+        pill.on("click", pick);
         group.addLayer(pill);
-        routeLayersRef.current[r.no].pill = pill;
+        o.pill = pill;
       }
     });
     // Return the OSRM promises so the bootstrap can hold the routes hidden
@@ -661,8 +668,8 @@ export function CommandMap({ command }: Props) {
                 <div className="flex flex-wrap gap-1.5">
                   {(() => {
                     const via = selRoute.wps.slice(1, -1).map((n) => NAMES[n] || n);
-                    return (via.length ? via : ["Direct"]).map((t) => (
-                      <span key={t} className="rounded-lg border border-ink/[0.08] bg-ink/[0.04] px-2 py-1 text-[10px] font-bold text-ink-soft">{t}</span>
+                    return (via.length ? via : ["Direct"]).map((t, i) => (
+                      <motion.span key={t} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.035, type: "spring", stiffness: 420, damping: 30 }} className="rounded-lg border border-ink/[0.08] bg-ink/[0.04] px-2 py-1 text-[10px] font-bold text-ink-soft">{t}</motion.span>
                     ));
                   })()}
                 </div>
