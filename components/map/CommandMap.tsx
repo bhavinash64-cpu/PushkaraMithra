@@ -10,7 +10,7 @@ import {
 import {
   DIVERSIONS, JUNCTIONS, NAMES, PLACES,
   SHOWCASE_GHATS, PARKING, MEDICAL, POLICE, CROWD_ZONES,
-  DELTA_BOUNDS, LAYER_DEFS,
+  REGION_BOUNDS, LAYER_DEFS,
   toLatLng, type LayerKey, type Facility, type LngLat,
 } from "@/data/diversions";
 import type { MapAssistantCommand } from "@/lib/types";
@@ -125,7 +125,7 @@ export function CommandMap({ command }: Props) {
       // Locked to Andhra Pradesh — the world/other states are out of reach.
       const AP_BOUNDS: [[number, number], [number, number]] = [[13.7, 78.7], [19.3, 84.5]];
       const map = L.map(containerRef.current, {
-        zoomControl: false, attributionControl: false, minZoom: 7.5, maxZoom: 16,
+        zoomControl: false, attributionControl: false, minZoom: 6.8, maxZoom: 16,
         zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 110,
         maxBounds: AP_BOUNDS, maxBoundsViscosity: 1.0,
         fadeAnimation: true, zoomAnimation: true, inertia: true,
@@ -170,13 +170,14 @@ export function CommandMap({ command }: Props) {
         if (pp) { pp.style.transition = "opacity 0.6s ease"; pp.style.opacity = "0"; }
       });
 
-      map.fitBounds(DELTA_BOUNDS, fitPad());
-      if (!reduceMotion) map.setZoom(Math.max(7.5, map.getZoom() - 0.9), { animate: false });
+      // Default frames the FULL inter-district route network (both sides of the
+      // Godavari) — matches the official PDF map, so all 14 corridors read at once.
+      map.fitBounds(REGION_BOUNDS, fitPad());
+      if (!reduceMotion) map.setZoom(Math.max(6.8, map.getZoom() - 0.7), { animate: false });
       map.whenReady(() =>
         setTimeout(() => {
           map.invalidateSize();
-          // gentle one-time cinematic intro: settle into the delta
-          if (!reduceMotion) map.flyToBounds(DELTA_BOUNDS, { duration: 1.6, easeLinearity: 0.2, ...fitPad() });
+          if (!reduceMotion) map.flyToBounds(REGION_BOUNDS, { duration: 1.6, easeLinearity: 0.2, ...fitPad() });
         }, 80),
       );
 
@@ -543,7 +544,7 @@ export function CommandMap({ command }: Props) {
 
   // controls
   const zoom = (d: number) => { const m = mapRef.current; if (m) m.setZoom(m.getZoom() + d); };
-  const reset = () => { setSelected(null); mapRef.current?.flyToBounds(DELTA_BOUNDS, { duration: 0.7, ...fitPad() }); };
+  const reset = () => { setSelected(null); mapRef.current?.flyToBounds(REGION_BOUNDS, { duration: 0.8, easeLinearity: 0.2, ...fitPad() }); };
 
   // assistant / search → map: focus a diversion ("Route 3") or a town by label
   useEffect(() => {

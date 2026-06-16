@@ -44,7 +44,7 @@ export function AssistantFab({ language, onMapCommand }: Props) {
             exit={{ opacity: 0, y: 16, scale: 0.9 }}
             transition={{ type: "spring", stiffness: 420, damping: 38 }}
             style={{ transformOrigin: "bottom right" }}
-            className="pointer-events-auto fixed z-[72] flex flex-col inset-x-3 bottom-3 top-[4.75rem] lg:inset-x-auto lg:top-auto lg:bottom-28 lg:right-6 lg:h-[min(640px,78dvh)] lg:w-[420px]"
+            className="pointer-events-auto fixed z-[72] flex flex-col inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] top-[calc(env(safe-area-inset-top)+4.6rem)] lg:inset-x-auto lg:top-auto lg:bottom-28 lg:right-6 lg:h-[min(640px,78dvh)] lg:w-[420px]"
           >
             <motion.button
               type="button"

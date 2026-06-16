@@ -20,7 +20,7 @@ export function Header({ onSearch }: { onSearch?: (q: string) => void }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ type: "spring", stiffness: 360, damping: 32 }}
       style={{ boxShadow: "0 4px 18px rgba(8,28,56,0.07)" }}
-      className="pointer-events-auto flex w-full items-center gap-4 rounded-2xl border border-ink/[0.06] bg-white px-4 py-2.5 sm:px-5"
+      className="pointer-events-auto flex w-full items-center gap-2.5 rounded-2xl border border-ink/[0.06] bg-white px-3.5 py-2.5 sm:gap-4 sm:px-5"
     >
       {/* Official identity — single mark + calm wordmark */}
       <div className="flex min-w-0 shrink-0 items-center gap-3">
