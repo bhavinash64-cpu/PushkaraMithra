@@ -11,3 +11,10 @@ npm-debug.log*
 .vercel
 *.tsbuildinfo
 next-env.d.ts.bak
+
+# dev preview screenshots
+cc-*.png
+r-*.png
+v-*.png
+e-*.png
+f-*.png

@@ -39,6 +39,21 @@ const config: Config = {
           purple: "#7c3aed",
           blue: "#2563eb",
         },
+        // Command Center (dark GIS ops) palette — Palantir/ArcGIS grade
+        cc: {
+          void: "#05080f",
+          bg: "#070d1a",
+          panel: "#0b1424",
+          line: "#1b2942",
+          cyan: "#22d3ee",
+          blue: "#3b82f6",
+          amber: "#fbbf24",
+          red: "#f0506e",
+          green: "#34d399",
+          text: "#e8eefc",
+          muted: "#8da2c7",
+          faint: "#5a6b8c",
+        },
       },
       fontFamily: {
         sans: [

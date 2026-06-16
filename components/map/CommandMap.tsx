@@ -25,10 +25,10 @@ const VOYAGER_LABELS = "https://{s}.basemaps.cartocdn.com/rastertiles/voyager_on
 
 type Popover = "layers" | null;
 
-// Apple-Maps calm default: only the primary content (ghats) shows; everything
-// else — routes, parking, medical, police, crowd — is revealed on demand.
+// Calm default: only the Traffic Diversions corridors are live on first load.
+// Every other layer stays OFF until requested — the map breathes.
 const DEFAULT_LAYERS: Record<LayerKey, boolean> = {
-  diversions: false, junctions: false, ghats: true, parking: false,
+  diversions: true, junctions: false, ghats: false, parking: false,
   medical: false, police: false, control: false, emergency: false, crowd: false,
 };
 
@@ -37,11 +37,20 @@ const PIN_COLOR: Partial<Record<LayerKey, string>> = {
   ghats: "#0a6cff", parking: "#16a34a", medical: "#ef4444", police: "#2563eb",
 };
 
-/** Route-line / pill tint overrides for the three hero corridors. */
+/**
+ * Soft, bright, elegant corridor palette — modern and highly visible on the
+ * desaturated basemap, never dark/heavy. Indexed by route number (1-based).
+ */
+const ROUTE_PALETTE = [
+  "#2fb86b", "#8b7bff", "#3d9bff", "#ff8a5c", "#22c3bd", "#ffb02e", "#e879b0",
+  "#5b8def", "#7ccf5a", "#ff6f91", "#a78bff", "#3fb6e6", "#f4915c", "#4cc99a",
+];
+
+/** Pill label/tint for the three hero corridors (colours pulled from the palette). */
 const ROUTE_TINT: Record<number, { color: string; label: string }> = {
-  1: { color: "#16a34a", label: "Route 1" },
-  2: { color: "#7c3aed", label: "Route 2" },
-  3: { color: "#2563eb", label: "Route 3" },
+  1: { color: ROUTE_PALETTE[0], label: "Route 1" },
+  2: { color: ROUTE_PALETTE[1], label: "Route 2" },
+  3: { color: ROUTE_PALETTE[2], label: "Route 3" },
 };
 
 const HEAT_COLOR = { high: "#ef4444", moderate: "#f59e0b", low: "#22c55e" } as const;
@@ -150,9 +159,15 @@ export function CommandMap({ command }: Props) {
       const hp = map.createPane("apHero"); hp.style.zIndex = "520"; hp.style.pointerEvents = "none";
 
       // staged "operations system activating" reveal — overlay panes start hidden
-      ["apRiver", "apBridge", "apRoutes", "apRoutePills", "apFac", "apHero", "apHeat"].forEach((n) => {
+      ["apRiver", "apBridge", "apFac", "apHero", "apHeat"].forEach((n) => {
         const pp = map.getPane(n);
         if (pp) { pp.style.transition = "opacity 0.9s ease"; pp.style.opacity = reduceMotion ? "1" : "0"; }
+      });
+      // Corridors stay hidden until their OSRM-snapped geometry settles, so the
+      // straight→snapped re-position is NEVER visible on first load / refresh.
+      ["apRoutes", "apRoutePills"].forEach((n) => {
+        const pp = map.getPane(n);
+        if (pp) { pp.style.transition = "opacity 0.6s ease"; pp.style.opacity = "0"; }
       });
 
       map.fitBounds(DELTA_BOUNDS, fitPad());
@@ -167,10 +182,19 @@ export function CommandMap({ command }: Props) {
 
       buildRivers(L, map);
       buildBridges(L, map);
-      buildRoutes(L, map);
+      const osrmReady = buildRoutes(L, map);
       buildFacilities(L, map);
       buildHero(L, map);
       revealLayers(map, reduceMotion);
+      // Reveal corridors only once snapped geometry settles (or a 2.8s safety
+      // timeout) → stable from the first visible frame, then the "online" sweep.
+      Promise.race([Promise.allSettled(osrmReady), new Promise((res) => setTimeout(res, 2800))]).then(() => {
+        if (cancelled || !mapRef.current) return;
+        const rp = map.getPane("apRoutes"), pp = map.getPane("apRoutePills");
+        if (rp) rp.style.opacity = "1";
+        if (pp) pp.style.opacity = "1";
+        activateRoutes(reduceMotion);
+      });
       if (!cancelled) setReady(true);
     })();
 
@@ -234,23 +258,31 @@ export function CommandMap({ command }: Props) {
     });
   }
 
-  /** Visual colour for a route line (hero corridors 1/2/3 are tinted). */
-  const lineColor = (r: { no: number; color: string }) => ROUTE_TINT[r.no]?.color ?? r.color;
+  /** Visual colour for a route line — refined soft/bright palette (data colours unchanged). */
+  const lineColor = (r: { no: number; color: string }) => ROUTE_PALETTE[(r.no - 1) % ROUTE_PALETTE.length];
 
   function buildRoutes(L: any, map: any) {
     const common = { pane: "apRoutes", renderer: rendererRef.current, lineCap: "round" as const, lineJoin: "round" as const };
     DIVERSIONS.forEach((r) => {
       const col = lineColor(r);
+      const hero = !!ROUTE_TINT[r.no];
       const ll = r.wps.map((n) => (PLACES[n] ? toLatLng(PLACES[n]) : null)).filter(Boolean) as [number, number][];
-      const casing = L.polyline(ll, { ...common, color: "#ffffff", weight: 6, opacity: 0.9 });
-      const glow = L.polyline(ll, { ...common, color: col, weight: 14, opacity: 0 });
-      const line = L.polyline(ll, { ...common, color: col, weight: 3.4, opacity: 0.62 });
-      // travelling glow segment — runs the path when the route is selected
-      const flow = L.polyline(ll, { ...common, color: "#ffffff", weight: 3, opacity: 0, dashArray: "14 26", className: "cmd-travel" });
+      // Layered command-grade stroke so corridors read boldly over the light
+      // basemap in the DEFAULT (unselected) state: colour glow → white casing →
+      // colour core. Built bottom-up so z-order is correct.
+      const glow = L.polyline(ll, { ...common, color: col, weight: 13, opacity: 0.2 });
+      const casing = L.polyline(ll, { ...common, color: "#ffffff", weight: 6, opacity: 0.95 });
+      const line = L.polyline(ll, { ...common, color: col, weight: 4.25, opacity: 0.95 });
+      // Travelling "current" — EVERY corridor flows continuously at a calm
+      // medium speed (cmd-travel); the selected one speeds up (see applySelection).
+      const flow = L.polyline(ll, {
+        ...common, color: "#ffffff", weight: 3, opacity: 0.3,
+        dashArray: "14 26", className: "cmd-travel",
+      });
       const group = L.layerGroup([glow, casing, line, flow]).addTo(map);
       line.on("click", () => selectRoute(r.no));
       casing.on("click", () => selectRoute(r.no));
-      routeLayersRef.current[r.no] = { group, glow, casing, line, flow, latlngs: ll, pill: null };
+      routeLayersRef.current[r.no] = { group, glow, casing, line, flow, latlngs: ll, pill: null, hero, col };
 
       const tint = ROUTE_TINT[r.no];
       if (tint && ll.length) {
@@ -264,9 +296,11 @@ export function CommandMap({ command }: Props) {
         routeLayersRef.current[r.no].pill = pill;
       }
     });
-    DIVERSIONS.forEach((r) => {
+    // Return the OSRM promises so the bootstrap can hold the routes hidden
+    // until they've all snapped (no visible re-position).
+    return DIVERSIONS.map((r) => {
       const coords = r.wps.map((n) => PLACES[n]).filter(Boolean) as LngLat[];
-      osrm(coords).then((road) => {
+      return osrm(coords).then((road) => {
         if (road && road.length > coords.length) {
           const ll = road.map((c) => toLatLng(c));
           const o = routeLayersRef.current[r.no];
@@ -290,25 +324,27 @@ export function CommandMap({ command }: Props) {
     const faceFg = opts?.faceFg ?? color;
     let inner: string;
     if (glyph === "P") {
-      inner = `<span style="font:800 12px var(--font-sans);color:${faceFg};line-height:1">P</span>`;
+      inner = `<span style="font:800 10px var(--font-sans);color:${faceFg};line-height:1">P</span>`;
     } else if (glyph === "cross") {
       inner =
-        `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${faceFg}" stroke-width="4" stroke-linecap="round">` +
+        `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="${faceFg}" stroke-width="4.4" stroke-linecap="round">` +
         `<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
     } else {
       const path = GLYPH[glyph] ?? GLYPH.landmark;
       inner =
-        `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="${faceFg}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+        `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="${faceFg}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
     }
+    // Facilities are clearly SECONDARY to the corridors: a calmer ~26px droplet
+    // with a softer shadow, so the map reads operational rather than cluttered.
     const beacon = opts?.beacon
-      ? `<span class="cmd-beacon-ring" style="position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;border:2px solid ${color}"></span>`
+      ? `<span class="cmd-beacon-ring" style="position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;border:2px solid ${color}"></span>`
       : "";
     return (
-      `<div class="cmd-pin" tabindex="-1" style="position:relative;width:30px;height:38px;filter:drop-shadow(0 5px 8px rgba(8,28,56,.28)) drop-shadow(0 1px 2px rgba(8,28,56,.24))">` +
+      `<div class="cmd-pin" tabindex="-1" style="position:relative;width:26px;height:33px;filter:drop-shadow(0 4px 6px rgba(8,28,56,.24)) drop-shadow(0 1px 2px rgba(8,28,56,.2))">` +
         beacon +
-        `<div style="position:absolute;left:0;top:0;width:30px;height:30px;background:${color};` +
+        `<div style="position:absolute;left:0;top:0;width:26px;height:26px;background:${color};` +
           `border-radius:50% 50% 50% 0;transform:rotate(45deg);box-shadow:inset 0 1px 0 rgba(255,255,255,.25)"></div>` +
-        `<div style="position:absolute;left:5px;top:5px;width:20px;height:20px;border-radius:50%;background:${faceBg};` +
+        `<div style="position:absolute;left:4px;top:4px;width:18px;height:18px;border-radius:50%;background:${faceBg};` +
           `display:flex;align-items:center;justify-content:center">${inner}</div>` +
       `</div>`
     );
@@ -324,7 +360,7 @@ export function CommandMap({ command }: Props) {
     else html = pinHtml(color, "landmark");
     return L.marker(toLatLng(c), {
       pane: "apFac",
-      icon: L.divIcon({ className: "", html, iconSize: [30, 38], iconAnchor: [15, 38] }),
+      icon: L.divIcon({ className: "", html, iconSize: [26, 33], iconAnchor: [13, 33] }),
     });
   }
 
@@ -346,7 +382,7 @@ export function CommandMap({ command }: Props) {
       const g = L.layerGroup();
       arr.forEach(([name, c]) => {
         const m = facPin(L, c, k);
-        m.bindTooltip(name, { direction: "top", offset: [0, -34], className: "cmd-tip" });
+        m.bindTooltip(name, { direction: "top", offset: [0, -30], className: "cmd-tip" });
         g.addLayer(m);
       });
       return g;
@@ -371,53 +407,103 @@ export function CommandMap({ command }: Props) {
     const show = (name: string, delay: number) =>
       window.setTimeout(() => { const pp = map.getPane(name); if (pp) pp.style.opacity = "1"; }, delay);
     show("apRiver", 60);
-    show("apRoutes", 320); show("apBridge", 320);
-    show("apFac", 600); show("apRoutePills", 600);
+    show("apBridge", 320);
+    show("apFac", 600);
     show("apHero", 860);
     show("apHeat", 1120);
+    // apRoutes / apRoutePills are revealed by the OSRM-settle gate, not here.
   }
 
   /** Glowing gold hero marker at Rajahmundry — always visible, with pulsing rings. */
   function buildHero(L: any, map: any) {
     const c = PLACES.Rajahmundry; if (!c) return;
-    const temple =
-      `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#c8962c" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${GLYPH.landmark}</svg>`;
+    // Modern command-hub mark: a navy operations disc with a gold rim and a
+    // white radar/target crosshair — official & premium, not a temple glyph.
+    const target =
+      `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#eaf1ff" stroke-width="1.7" stroke-linecap="round">` +
+        `<circle cx="12" cy="12" r="7.5"/>` +
+        `<line x1="12" y1="1.5" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22.5"/>` +
+        `<line x1="1.5" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22.5" y2="12"/>` +
+        `<circle cx="12" cy="12" r="2.6" fill="#e3b24a" stroke="none"/>` +
+      `</svg>`;
     const html =
       `<div style="position:relative;display:flex;flex-direction:column;align-items:center">` +
-        `<div style="position:relative;width:46px;height:46px;display:flex;align-items:center;justify-content:center">` +
-          `<span class="cmd-gold-ring" style="position:absolute;inset:3px;border-radius:50%;border:2px solid #c8962c"></span>` +
-          `<span class="cmd-gold-ring" style="position:absolute;inset:3px;border-radius:50%;border:2px solid #c8962c;animation-delay:1.4s"></span>` +
-          `<div style="position:relative;width:46px;height:46px;border-radius:50%;background:#fff;border:3px solid #c8962c;` +
-            `box-shadow:0 6px 18px rgba(200,150,44,.45),0 2px 6px rgba(8,28,56,.25);display:flex;align-items:center;justify-content:center">${temple}</div>` +
+        `<div style="position:relative;width:42px;height:42px;display:flex;align-items:center;justify-content:center">` +
+          `<span class="cmd-gold-ring" style="position:absolute;inset:2px;border-radius:50%;border:2px solid #c8962c"></span>` +
+          `<span class="cmd-gold-ring" style="position:absolute;inset:2px;border-radius:50%;border:2px solid #c8962c;animation-delay:1.4s"></span>` +
+          `<div style="position:relative;width:42px;height:42px;border-radius:50%;` +
+            `background:radial-gradient(120% 120% at 32% 26%, #27406b, #16243f 60%, #0e1c33);` +
+            `border:2.5px solid #c8962c;box-shadow:0 6px 18px rgba(11,20,48,.5),0 0 0 3px rgba(200,150,44,.12);` +
+            `display:flex;align-items:center;justify-content:center">${target}</div>` +
         `</div>` +
-        `<span class="cmd-plabel is-hero" style="margin-top:3px">RAJAHMUNDRY</span>` +
+        `<span class="cmd-plabel is-hero" style="margin-top:4px">RAJAHMUNDRY</span>` +
       `</div>`;
     L.marker(toLatLng(c), {
       pane: "apHero",
-      icon: L.divIcon({ className: "", html, iconSize: [120, 74], iconAnchor: [60, 23] }),
+      icon: L.divIcon({ className: "", html, iconSize: [120, 72], iconAnchor: [60, 21] }),
     }).addTo(map);
   }
 
   const selectedRef = useRef<number | null>(null);
   useEffect(() => { selectedRef.current = selected; }, [selected]);
 
+  // one-time activation sweep raises this; applySelection honours it so the
+  // settle is smooth and the steady state is the subtle hero current.
+  const sweepRef = useRef(false);
+
   function applySelection() {
     const sel = selectedRef.current;
+    // travelling-current speed per corridor (medium default, fast on select)
+    const setSpeed = (o: any, dur: string) => { const el = o.flow.getElement?.(); if (el) el.style.animationDuration = dur; };
     Object.keys(routeLayersRef.current).forEach((key) => {
       const o = routeLayersRef.current[+key];
       const isSel = +key === sel;
+      const restFlow = sweepRef.current ? 0.6 : 0.3; // every corridor flows, medium
       if (sel == null) {
-        o.line.setStyle({ opacity: 0.62, weight: 3.4 }); o.casing.setStyle({ opacity: 0.9, weight: 6 });
-        o.glow.setStyle({ opacity: 0 }); o.flow.setStyle({ opacity: 0 });
+        // DEFAULT: bold layered corridor over the light tiles, all flowing.
+        o.glow.setStyle({ opacity: 0.2, weight: 13 }); o.casing.setStyle({ opacity: 0.95, weight: 6 });
+        o.line.setStyle({ opacity: 0.95, weight: 4.25 }); o.flow.setStyle({ opacity: restFlow, weight: 3 });
+        setSpeed(o, ""); // medium (CSS default)
       } else if (isSel) {
-        o.glow.setStyle({ opacity: 0.22, weight: 16 }); o.casing.setStyle({ opacity: 1, weight: 8 });
-        o.line.setStyle({ opacity: 1, weight: 5 }); o.flow.setStyle({ opacity: 0.95 });
-        o.line.bringToFront(); o.flow.bringToFront();
+        // SELECTED: brighter + thicker, current speeds up inside the corridor.
+        o.glow.setStyle({ opacity: 0.34, weight: 16 }); o.casing.setStyle({ opacity: 1, weight: 7.5 });
+        o.line.setStyle({ opacity: 1, weight: 5.75 }); o.flow.setStyle({ opacity: 0.98, weight: 3.4 });
+        o.glow.bringToFront(); o.casing.bringToFront(); o.line.bringToFront(); o.flow.bringToFront();
+        setSpeed(o, "1.7s"); // fast
       } else {
-        o.glow.setStyle({ opacity: 0 }); o.casing.setStyle({ opacity: 0.25, weight: 5 });
-        o.line.setStyle({ opacity: 0.14, weight: 2.6 }); o.flow.setStyle({ opacity: 0 });
+        // FADE BACK: non-selected corridors recede so focus stays on the active one.
+        o.glow.setStyle({ opacity: 0 }); o.casing.setStyle({ opacity: 0.22, weight: 4 });
+        o.line.setStyle({ opacity: 0.13, weight: 2.5 }); o.flow.setStyle({ opacity: 0 });
+        setSpeed(o, "");
       }
     });
+  }
+
+  /**
+   * Route-activation sweep: once, after the routes pane settles, briefly raise
+   * the travelling current across every corridor so they visibly "come online,"
+   * then settle to the subtle steady state. Uses the existing cmd-travel flow
+   * polyline (opacity only) — never an SVG dash-draw that would fight the OSRM
+   * re-render or zoom. Gated under reduced-motion.
+   */
+  function activateRoutes(reduceMotion: boolean) {
+    if (reduceMotion) return;
+    window.setTimeout(() => {
+      if (!mapRef.current || selectedRef.current != null) return;
+      sweepRef.current = true;
+      Object.values(routeLayersRef.current).forEach((o: any) => {
+        o.flow.setStyle({ opacity: 0.6, weight: 3.2 });
+        o.glow.setStyle({ opacity: 0.26 });
+      });
+      window.setTimeout(() => {
+        sweepRef.current = false;
+        if (selectedRef.current != null) return;
+        Object.values(routeLayersRef.current).forEach((o: any) => {
+          o.flow.setStyle({ opacity: 0.3, weight: 3 });
+          o.glow.setStyle({ opacity: 0.2 });
+        });
+      }, 1500);
+    }, 150);
   }
 
   useEffect(() => {
@@ -425,10 +511,8 @@ export function CommandMap({ command }: Props) {
     applySelection();
     const L = LRef.current, map = mapRef.current;
     if (!map) return;
-    // ── spotlight focus: gently mute facilities & crowd while a corridor is framed
-    const fac = map.getPane("apFac"), heat = map.getPane("apHeat");
-    if (fac) { fac.style.transition = "opacity 0.5s ease"; fac.style.opacity = selected != null ? "0.4" : "1"; }
-    if (heat) { heat.style.transition = "opacity 0.5s ease"; heat.style.opacity = selected != null ? "0.45" : "1"; }
+    // Active-layer facilities stay visible on selection (only non-selected
+    // corridors fade back, handled in applySelection) — focus without hiding data.
     // ── cinematic camera: flyToBounds arcs out → pans → zooms back in (no jump)
     if (selected != null && L) {
       const o = routeLayersRef.current[selected];
@@ -492,13 +576,13 @@ export function CommandMap({ command }: Props) {
         transition={{ delay: 0.06, type: "spring", stiffness: 380, damping: 34 }}
         className="absolute left-3 top-1/2 z-30 flex -translate-y-1/2 flex-col items-start lg:left-4"
       >
-        <div className="surface flex flex-col rounded-2xl p-1">
-          <CtrlBtn label="Zoom in" onClick={() => zoom(0.6)}><Plus className="h-[18px] w-[18px]" strokeWidth={2.4} /></CtrlBtn>
-          <CtrlBtn label="Zoom out" onClick={() => zoom(-0.6)}><Minus className="h-[18px] w-[18px]" strokeWidth={2.4} /></CtrlBtn>
-          <span className="mx-auto my-1 h-px w-6 bg-ink/10" />
-          <CtrlBtn label="Reset view" onClick={reset}><Crosshair className="h-[17px] w-[17px]" strokeWidth={2.2} /></CtrlBtn>
+        <div className="surface flex flex-col gap-1 rounded-2xl p-2">
+          <CtrlBtn label="Zoom in" onClick={() => zoom(0.6)}><Plus className="h-[14px] w-[14px]" strokeWidth={2.6} /></CtrlBtn>
+          <CtrlBtn label="Zoom out" onClick={() => zoom(-0.6)}><Minus className="h-[14px] w-[14px]" strokeWidth={2.6} /></CtrlBtn>
+          <span className="mx-auto my-1 h-px w-6 bg-ink/[0.08]" />
+          <CtrlBtn label="Reset view" onClick={reset}><Crosshair className="h-[13px] w-[13px]" strokeWidth={2.4} /></CtrlBtn>
           <CtrlBtn label="Map layers" onClick={() => setPopover((p) => (p === "layers" ? null : "layers"))} active={popover === "layers"}>
-            <LayersIcon className="h-[17px] w-[17px]" strokeWidth={2.2} />
+            <LayersIcon className="h-[13px] w-[13px]" strokeWidth={2.4} />
           </CtrlBtn>
         </div>
       </motion.div>
@@ -516,22 +600,25 @@ export function CommandMap({ command }: Props) {
               "lg:inset-x-auto lg:left-[5rem] lg:top-1/2 lg:bottom-auto lg:max-h-[70vh] lg:w-[18rem] lg:-translate-y-1/2",
             )}
           >
-            <div className="flex items-center justify-between border-b border-ink/[0.06] px-4 py-3">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">Operational layers</span>
-              <motion.button type="button" aria-label="Close" onClick={() => setPopover(null)} whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.9 }} className="grid h-7 w-7 place-items-center rounded-full bg-ink/[0.05] text-ink-muted outline-none transition-colors hover:bg-ink/10 focus-visible:ring-2 focus-visible:ring-brand/40">
-                <X className="h-3.5 w-3.5" />
+            <div className="flex items-center justify-between border-b border-ink/[0.06] px-4 py-3.5">
+              <div className="flex items-center gap-2">
+                <LayersIcon className="h-3 w-3 text-brand" strokeWidth={2.4} />
+                <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">Operational Layers</span>
+              </div>
+              <motion.button type="button" aria-label="Close" onClick={() => setPopover(null)} whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.9 }} className="grid h-7 w-7 place-items-center rounded-full bg-ink/[0.05] text-ink-muted outline-none transition-colors hover:bg-ink/10 hover:text-ink focus-visible:ring-2 focus-visible:ring-brand/40">
+                <X className="h-3 w-3" />
               </motion.button>
             </div>
-            <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto p-2">
+            <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto p-2.5">
               {LAYER_DEFS.map((d, i) => {
                 const Icon = ICONS[d.icon] ?? Signpost;
                 const on = layerOn[d.key];
                 return (
-                  <motion.button key={d.key} type="button" role="switch" aria-checked={on} aria-label={`${d.label} layer`} onClick={() => setLayerOn((p) => ({ ...p, [d.key]: !p[d.key] }))} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.03 + i * 0.04, type: "spring", stiffness: 420, damping: 30 }} whileHover={{ x: 2 }} whileTap={{ scale: 0.985 }} className="mb-0.5 flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left outline-none transition-colors hover:bg-ink/[0.04] focus-visible:ring-2 focus-visible:ring-brand/40">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl" style={{ background: `${d.color}1f`, color: d.color, boxShadow: `inset 0 0 0 1px ${d.color}24` }}>
-                      <Icon className="h-[17px] w-[17px]" strokeWidth={2.2} />
+                  <motion.button key={d.key} type="button" role="switch" aria-checked={on} aria-label={`${d.label} layer`} onClick={() => setLayerOn((p) => ({ ...p, [d.key]: !p[d.key] }))} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.03 + i * 0.04, type: "spring", stiffness: 420, damping: 30 }} whileHover={{ x: 2 }} whileTap={{ scale: 0.985 }} className={cn("mb-1 flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand/40", on ? "bg-ink/[0.035]" : "hover:bg-ink/[0.04]")}>
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg transition-shadow" style={{ background: `${d.color}1f`, color: d.color, boxShadow: on ? `inset 0 0 0 1px ${d.color}3a` : `inset 0 0 0 1px ${d.color}24` }}>
+                      <Icon className="h-[13px] w-[13px]" strokeWidth={2.2} />
                     </span>
-                    <span className="flex-1 text-[12px] font-medium text-ink-soft">{d.label}</span>
+                    <span className={cn("flex-1 text-[12px] font-semibold transition-colors", on ? "text-ink" : "text-ink-soft")}>{d.label}</span>
                     <span className={cn("relative h-[22px] w-[38px] shrink-0 rounded-full transition-colors", on ? "bg-brand" : "bg-ink/15")} style={{ boxShadow: "inset 0 1px 2px rgba(8,28,56,.12)" }}>
                       <motion.span layout transition={{ type: "spring", stiffness: 460, damping: 34 }} className="absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white shadow-[0_1px_3px_rgba(8,28,56,.35)]" style={{ left: on ? 18 : 2 }} />
                     </span>
@@ -552,18 +639,21 @@ export function CommandMap({ command }: Props) {
             exit={{ opacity: 0, y: 12, scale: 0.985 }} transition={{ type: "spring", stiffness: 440, damping: 38 }}
             className="surface-lg absolute bottom-6 left-1/2 z-30 w-[min(21rem,calc(100%-1.5rem))] -translate-x-1/2 overflow-hidden rounded-3xl"
           >
-            <div style={{ height: 5, background: lineColor(selRoute) }} />
+            <div style={{ height: 4, background: lineColor(selRoute) }} />
             <div className="p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-[9.5px] font-bold uppercase tracking-[0.1em] text-ink-muted">Diversion {selRoute.no} · {selRoute.road}</div>
-                  <div className="mt-1 flex items-center gap-1.5 text-[16px] font-bold leading-tight text-ink">
-                    {selRoute.from}<ArrowRight className="h-4 w-4 shrink-0 text-brand" strokeWidth={2.4} />{selRoute.to}
+                  <div className="flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-[0.1em] text-ink-muted">
+                    <span className="inline-block h-2 w-2 rounded-full" style={{ background: lineColor(selRoute) }} />
+                    Diversion {selRoute.no} · {selRoute.road}
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-1.5 text-[16px] font-bold leading-tight text-ink">
+                    {selRoute.from}<ArrowRight className="h-3 w-3 shrink-0 text-ink-muted" strokeWidth={2.4} />{selRoute.to}
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-2.5">
-                  <span className="text-[13px] font-semibold tabular-nums text-brand">{selRoute.km}</span>
-                  <motion.button type="button" aria-label="Close" onClick={() => setSelected(null)} whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.9 }} className="grid h-7 w-7 place-items-center rounded-full bg-ink/[0.05] text-ink-muted outline-none transition-colors hover:bg-ink/10 focus-visible:ring-2 focus-visible:ring-brand/40"><X className="h-4 w-4" /></motion.button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className="rounded-full bg-brand/10 px-2.5 py-1 text-[12px] font-bold tabular-nums text-brand-deep">{selRoute.km}</span>
+                  <motion.button type="button" aria-label="Close" onClick={() => setSelected(null)} whileHover={{ scale: 1.08 }} whileTap={{ scale: 0.9 }} className="grid h-7 w-7 place-items-center rounded-full bg-ink/[0.05] text-ink-muted outline-none transition-colors hover:bg-ink/10 hover:text-ink focus-visible:ring-2 focus-visible:ring-brand/40"><X className="h-4 w-4" /></motion.button>
                 </div>
               </div>
               <div className="mt-3.5">
@@ -607,12 +697,12 @@ function CtrlBtn({ label, onClick, active, children }: { label: string; onClick:
   return (
     <motion.button
       type="button" aria-label={label} title={label} onClick={onClick}
-      whileHover={{ scale: 1.1, y: -1 }} whileTap={{ scale: 0.9 }}
+      whileHover={{ scale: 1.08, y: -1 }} whileTap={{ scale: 0.92 }}
       transition={{ type: "spring", stiffness: 420, damping: 28 }}
       aria-pressed={active}
       className={cn(
-        "grid h-9 w-9 place-items-center rounded-xl outline-none transition-colors hover:bg-brand/10 focus-visible:ring-2 focus-visible:ring-brand/40",
-        active ? "bg-brand/10 text-brand" : "text-ink-soft",
+        "grid h-9 w-9 place-items-center rounded-xl outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-brand/40",
+        active ? "bg-brand/10 text-brand shadow-[inset_0_0_0_1px_rgba(10,132,255,0.18)]" : "text-ink-soft hover:bg-ink/[0.05] hover:text-ink",
       )}
     >
       {children}

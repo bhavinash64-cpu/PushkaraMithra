@@ -44,7 +44,7 @@ export function AssistantFab({ language, onMapCommand }: Props) {
             exit={{ opacity: 0, y: 16, scale: 0.9 }}
             transition={{ type: "spring", stiffness: 420, damping: 38 }}
             style={{ transformOrigin: "bottom right" }}
-            className="pointer-events-auto fixed bottom-24 right-3 z-[70] flex h-[min(640px,76dvh)] w-[min(420px,calc(100vw-1.5rem))] flex-col lg:bottom-28 lg:right-6"
+            className="pointer-events-auto fixed z-[72] flex flex-col inset-x-3 bottom-3 top-[4.75rem] lg:inset-x-auto lg:top-auto lg:bottom-28 lg:right-6 lg:h-[min(640px,78dvh)] lg:w-[420px]"
           >
             <motion.button
               type="button"
@@ -69,7 +69,7 @@ export function AssistantFab({ language, onMapCommand }: Props) {
         whileTap={{ scale: 0.93 }}
         transition={{ type: "spring", stiffness: 440, damping: 30 }}
         aria-label="Open Pushkara Mithra assistant"
-        className="pointer-events-auto fixed bottom-5 right-3 z-[70] grid h-11 w-11 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 lg:bottom-6 lg:right-6 lg:h-12 lg:w-12"
+        className={`pointer-events-auto fixed bottom-5 right-3 z-[70] grid h-11 w-11 place-items-center rounded-full outline-none transition-opacity duration-200 focus-visible:ring-2 focus-visible:ring-brand/40 focus-visible:ring-offset-2 lg:bottom-6 lg:right-6 lg:h-12 lg:w-12 ${open ? "max-lg:pointer-events-none max-lg:opacity-0" : ""}`}
       >
         {/* spinning gold→cyan halo, sitting behind the field */}
         <span

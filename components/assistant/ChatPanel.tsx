@@ -212,7 +212,7 @@ export function ChatPanel({ language, onMapCommand }: Props) {
       aria-label="Pushkara Mithra AI Assistant"
     >
       {/* ── Compact header ── */}
-      <header className="flex items-center gap-3 border-b border-ink/[0.06] px-4 py-3 pr-12">
+      <header className="flex items-center gap-3 border-b border-ink/[0.05] px-5 py-3.5 pr-12">
         <div className="relative shrink-0">
           <span
             className="grid h-9 w-9 place-items-center rounded-full"
@@ -238,7 +238,7 @@ export function ChatPanel({ language, onMapCommand }: Props) {
       {/* ── Messages ── */}
       <div
         ref={scrollRef}
-        className="relative min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4"
+        className="no-scrollbar relative min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-5"
       >
         <AnimatePresence initial={false}>
           {messages.map((message) => (
@@ -256,15 +256,15 @@ export function ChatPanel({ language, onMapCommand }: Props) {
             >
               <div
                 className={cn(
-                  "max-w-[88%] rounded-[1.2rem] px-3.5 py-2.5 text-[14px] leading-relaxed",
+                  "max-w-[86%] rounded-[1.3rem] px-4 py-3 text-[13.5px] leading-relaxed",
                   message.role === "user"
                     ? "bg-gradient-to-br from-brand to-brand-deep text-white"
-                    : "border border-ink/[0.08] bg-white text-ink",
+                    : "border border-ink/[0.07] bg-white text-ink",
                 )}
               >
                 {message.role === "assistant" && (
-                  <div className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.16em] text-ink-muted">
-                    <Sparkles className="h-3 w-3 text-gold" />
+                  <div className="mb-1.5 flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-[0.18em] text-ink-muted">
+                    <Sparkles className="h-2.5 w-2.5 text-gold" />
                     Pushkara Mithra
                   </div>
                 )}
@@ -280,7 +280,7 @@ export function ChatPanel({ language, onMapCommand }: Props) {
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="flex flex-wrap gap-2 pt-1"
+            className="flex flex-wrap gap-2 pt-2"
           >
             {QUICK_ACTIONS.map((action) => {
               const Icon = action.icon;
@@ -292,9 +292,9 @@ export function ChatPanel({ language, onMapCommand }: Props) {
                   whileTap={{ scale: 0.96 }}
                   transition={{ type: "spring", stiffness: 420, damping: 30 }}
                   onClick={() => submit(action.prompt, action.category)}
-                  className="flex items-center gap-1.5 rounded-full border border-ink/10 bg-white px-3 py-1.5 text-[12px] font-semibold text-ink-soft transition-colors hover:bg-ink/[0.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+                  className="flex items-center gap-1.5 rounded-full border border-ink/[0.09] bg-white px-3.5 py-2 text-[12px] font-semibold text-ink-soft transition-colors hover:bg-ink/[0.025] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
                 >
-                  <Icon className="h-3.5 w-3.5 text-brand" />
+                  <Icon className="h-3 w-3 text-brand" />
                   {action.label}
                 </motion.button>
               );
@@ -304,8 +304,8 @@ export function ChatPanel({ language, onMapCommand }: Props) {
       </div>
 
       {/* ── Input ── */}
-      <div className="px-4 py-3">
-        <div className="flex items-end gap-2 rounded-[1.4rem] border border-ink/10 bg-white p-1.5 focus-within:ring-2 focus-within:ring-brand/30">
+      <div className="px-5 pb-5 pt-2">
+        <div className="flex items-end gap-2 rounded-[1.5rem] border border-ink/[0.09] bg-white p-2 transition-shadow focus-within:ring-2 focus-within:ring-brand/30">
           <VoiceButton
             listening={listening}
             onClick={() => {
@@ -334,9 +334,9 @@ export function ChatPanel({ language, onMapCommand }: Props) {
             whileTap={{ scale: 0.92 }}
             disabled={!value.trim() || Boolean(streamingId)}
             aria-label="Send message"
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand to-brand-deep text-white shadow-[0_8px_20px_rgba(10,132,255,0.32)] transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-40"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand to-brand-deep text-white shadow-[0_8px_20px_rgba(10,132,255,0.3)] transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-40"
           >
-            <ArrowUp className="h-5 w-5" strokeWidth={2.5} />
+            <ArrowUp className="h-4 w-4" strokeWidth={2.6} />
           </motion.button>
         </div>
       </div>

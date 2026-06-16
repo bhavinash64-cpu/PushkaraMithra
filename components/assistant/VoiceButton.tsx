@@ -21,7 +21,7 @@ export function VoiceButton({ listening, onClick }: Props) {
       aria-label={listening ? "Stop listening" : "Speak to Pushkara Mithra"}
       aria-pressed={listening}
       className={cn(
-        "relative grid h-11 w-11 shrink-0 place-items-center overflow-visible rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
+        "relative grid h-9 w-9 shrink-0 place-items-center overflow-visible rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40",
         listening
           ? "bg-gradient-to-br from-[#ff5a4d] to-[#e6342a] text-white shadow-[0_12px_28px_rgba(230,52,42,0.35)]"
           : "bg-white/70 text-ink-soft shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] hover:bg-white/90",
@@ -47,7 +47,7 @@ export function VoiceButton({ listening, onClick }: Props) {
           </span>
         </>
       )}
-      <Mic className="h-5 w-5" strokeWidth={2.2} />
+      <Mic className="h-4 w-4" strokeWidth={2.3} />
     </motion.button>
   );
 }
